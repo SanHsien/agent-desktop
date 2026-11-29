@@ -252,3 +252,7 @@ lib.ad_adapter_destroy(adapter)
 ## 📄 授權條款
 
 Apache-2.0 License。詳見 [LICENSE](LICENSE) 與 [NOTICE.md](NOTICE.md)。
+
+---
+
+[![Support me on Ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/SanHsien)
