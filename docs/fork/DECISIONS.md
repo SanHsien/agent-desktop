@@ -337,5 +337,8 @@
 - **觸發**：Dependabot #9（glob，moderate，修於 14.0.6）、#10（minimatch，moderate，修於 11.0.8）、#11（minimatch，high，修於 11.0.7），皆在 `apps/docs/pnpm-lock.yaml`。`pnpm audit` 另報 critical `cross-spawn` 7.0.6（GHSA-ghv9-86vm-4v8m，Windows 命令注入，修於 7.1.0），經 `@vercel/geistdocs>@vercel/oidc>@vercel/cli-…` 帶入，Dependabot 當時沒有對應警示。
 - **決策**：沿用 ADR-010 的做法，只改 `apps/docs/pnpm-workspace.yaml` 的 `overrides`：`@vercel/geistdocs>glob` 14.0.4 → 14.0.7、`minimatch` 11.0.5 → 11.0.9、新增 `cross-spawn: 7.1.2`，再 `pnpm install --lockfile-only` 重算 lock。三個版本發佈都超過 `minimumReleaseAge`（48 小時）；lock 內 integrity 與 `npm view` 一致，依賴清單沒有新增套件。
 - **驗證**：`pnpm audit --audit-level=low` 剩 2 low（`esbuild` 經 `fumadocs-mdx`、`katex` 經 `mermaid`），無 moderate 以上。`tools/dev_check.ps1` 全綠。文件站本 fork 不發布，未做建置測試。
-- **未處理**：上述 2 low 要升 `esbuild` 0.28、`katex` 0.18.2，屬上游依賴的次版本跳動，等上游或下次同步再看。
+- **未處理（2026-12-02 查證）**：上述 2 low 不用 override 硬升，宣告範圍都不接受修補版。
+  - `esbuild` ≥0.28.1：`fumadocs-mdx@14.0.4` 宣告 `^0.27.0`。同主版的 `fumadocs-mdx@14.3.2` 已改宣告 `^0.28.0`，但 `apps/docs/package.json` 與 `@vercel/geistdocs` 都釘 `14.0.4`，改它等於動上游檔（ADR-006 第 4 點）。漏洞只在跑 esbuild dev server 時可讀檔，本 fork 不發布文件站。
+  - `katex` ≥0.18.2：`mermaid` 11.x 最新 11.17.2 宣告 `^0.16.47`，要 `mermaid` 12（`^0.18.0`）才接受，屬跨主版。漏洞要先有原型污染才能利用。
+  - 重看條件：上游 `apps/docs` 把 `fumadocs-mdx` 升到 14.3 以上或 `mermaid` 升到 12，或任一漏洞升為 moderate 以上。
 - **重新考慮條件**：上游 `apps/docs` 自己升到這些版本以上時，刪掉對應 override。
