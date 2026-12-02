@@ -1,9 +1,19 @@
 name: Supply Chain
 
 on:
+  # Fork patch (2026-12-02, Actions usage; docs/fork/DECISIONS.md ADR-015): pushes skip only
+  # doc-only changes. gitleaks must see every code commit and zizmor every workflow edit, so this
+  # job is not narrowed to manifests. Pull requests and the weekly schedule stay unfiltered.
   pull_request:
   push:
     branches: [main, master]
+    paths-ignore:
+      - "README.md"
+      - "CHANGELOG.md"
+      - "FORK.md"
+      - "ROADMAP.md"
+      - "docs/**"
+      - "tools/upstream_baseline.json"
   schedule:
     - cron: '37 9 * * 1'
   workflow_dispatch:

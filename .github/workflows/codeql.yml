@@ -1,9 +1,24 @@
 name: CodeQL
 
 on:
+  # Fork patch (2026-12-02, Actions usage; docs/fork/DECISIONS.md ADR-015): pushes scan only when
+  # the scanned languages change: Rust/Cargo, JS/TS anywhere (scripts/ holds .mjs/.js), or any
+  # workflow (the `actions` language). Pull requests and the weekly schedule stay unfiltered.
   pull_request:
   push:
     branches: [main, master]
+    paths:
+      - "crates/**"
+      - "npm/**"
+      - "**/Cargo.toml"
+      - "Cargo.lock"
+      - "**/*.js"
+      - "**/*.mjs"
+      - "**/*.cjs"
+      - "**/*.ts"
+      - "**/*.tsx"
+      - ".github/codeql/**"
+      - ".github/workflows/**"
   schedule:
     - cron: '22 8 * * 1'
   workflow_dispatch:

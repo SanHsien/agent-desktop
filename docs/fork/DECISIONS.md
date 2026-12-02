@@ -319,3 +319,15 @@
   - 文件錯誤（1 筆）：#649 open（說明 16 個錯誤碼但表格列 17 個），對應 PR #678 仍 open 未合進 main；本 fork 不發布文件站，等上游合併。
   - 其餘跨平台／macOS／Linux 專屬或建議項（14 筆）：#581、#593、#605、#607、#608、#609、#625、#627、#629、#648、#652、#654、#656、#674，監看或不適用。
 - **水位**：`reviewed_through` 設為 `b0b7277bea09b770ef9d1fb45aad667bc432cd57`、`reviewed_release` 為 `v1.3.1`、`reviewed_date` 為 `2026-11-21`、`reviewed_pr_through` 為 680、`reviewed_issue_through` 為 684。`monitored` 在既有 7 筆外新增 11 筆 Windows open PR head。
+
+## ADR-015: 收窄 push 觸發，降低 Actions 用量（2026-12-02）
+
+- **觸發**：2026-12-02 Actions 頁出現「Workflows are not currently being run on this fork due to the scale of GitHub Actions usage」橫幅（`repo-fleet-ops` `actions_banner.check_repo` 匿名檢查回 `suspended`；API 仍回 `enabled:true`）。重開前先讓純文件提交不再開 macOS／Windows runner，比照艦隊標準 `codex-chatgpt-web` `1639558`。
+- **決策**（只動 `push`；`pull_request`、`schedule`、`workflow_dispatch` 一律不過濾，必要檢查不會卡 pending）：
+  - `ci.yml`、`supply-chain.yml`：`paths-ignore` `README.md`、`CHANGELOG.md`、`FORK.md`、`ROADMAP.md`、`docs/**`、`tools/upstream_baseline.json`。`supply-chain` 不收窄成只看依賴檔：它也跑 gitleaks（掃 commit 歷史）與 zizmor（掃 workflow），秘密與 workflow 改動可能出現在任何程式提交。
+  - `codeql.yml`：`paths` 只列它掃的語言：`crates/**`、`npm/**`、`**/Cargo.toml`、`Cargo.lock`、`**/*.{js,mjs,cjs,ts,tsx}`（分列五行）、`.github/codeql/**`、`.github/workflows/**`（`actions` 語言掃全部 workflow，不只 `codeql.yml` 自己）。
+  - `fork-maintenance.yml`（`windows-latest`）：只略過 `README.md`、`CHANGELOG.md`；`docs/**` 與 `FORK.md` 仍觸發，因為 `dev_check.ps1 -Full` 會檢查差異清單與文件。
+  - 其他 workflow 本來就只在 `workflow_dispatch`、`pull_request` 的 `paths` 或依賴檔 `paths` 觸發，不變。
+- **代價**：純文件提交直接推 `main` 時，`ci`、`supply-chain` 不在遠端跑；本機 `tools/dev_check.ps1` 仍是推送前閘門，`supply-chain` 每週排程會補掃歷史。
+- **還原**：刪掉四個檔案 `push` 下新增的 `paths`／`paths-ignore` 區塊與註解即可。
+- **重新考慮條件**：重開後仍再被停權（要再砍 macOS／Windows 矩陣），或出現只有遠端才抓得到、卻因文件提交被略過的問題。
