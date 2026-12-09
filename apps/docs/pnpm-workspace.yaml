@@ -4,5 +4,6 @@ allowBuilds:
 overrides:
   zod: 4.6.7
   "@vercel/geistdocs>glob": 14.0.7
-  minimatch: 11.0.9
+  minimatch: 11.0.10
   cross-spawn: 7.1.2
+  dompurify: 3.5.1

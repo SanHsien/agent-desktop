@@ -342,3 +342,10 @@
   - `katex` ≥0.18.2：`mermaid` 11.x 最新 11.17.2 宣告 `^0.16.47`，要 `mermaid` 12（`^0.18.0`）才接受，屬跨主版。漏洞要先有原型污染才能利用。
   - 重看條件：上游 `apps/docs` 把 `fumadocs-mdx` 升到 14.3 以上或 `mermaid` 升到 12，或任一漏洞升為 moderate 以上。
 - **重新考慮條件**：上游 `apps/docs` 自己升到這些版本以上時，刪掉對應 override。
+
+## ADR-017: apps/docs 的 dompurify 與 minimatch 補丁版（2026-12-09）
+
+- **觸發**：Dependabot 安全更新連續失敗（`security_update_not_possible`）：#13（dompurify <3.5.0，high）、#12（dompurify，medium）、#14（minimatch ≤11.0.9，low）。minimatch 是 ADR-016 把 override 釘在 `11.0.9`，Dependabot 無法繞過 override；dompurify 由 `mermaid` 以精確版本 `3.4.17` 宣告。
+- **決策**：只改 `apps/docs/pnpm-workspace.yaml` 的 `overrides`：`minimatch` 11.0.9 → 11.0.10、新增 `dompurify: 3.5.1`（發佈已超過 `minimumReleaseAge` 的 2 天），以 pnpm 11.1.3 重產鎖檔。
+- **驗證**：`pnpm audit` 剩 2 low（`esbuild`、`katex`，理由同 ADR-016）；`pnpm install --frozen-lockfile` 與 `pnpm run build`（Next.js 靜態建置）成功。
+- **重新考慮條件**：上游 `mermaid` 自己宣告 dompurify >=3.5.0 時，刪掉 `dompurify` override；minimatch 同 ADR-016。
