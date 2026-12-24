@@ -9,3 +9,5 @@ overrides:
   dompurify: 3.5.1
   parse5: 8.1.1
   es-toolkit: ^1.53.1
+  postcss-selector-parser: ^7.1.8
+  semver: ^7.8.6
