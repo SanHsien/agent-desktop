@@ -349,3 +349,7 @@
 - **決策**：只改 `apps/docs/pnpm-workspace.yaml` 的 `overrides`：`minimatch` 11.0.9 → 11.0.10、新增 `dompurify: 3.5.1`（發佈已超過 `minimumReleaseAge` 的 2 天），以 pnpm 11.1.3 重產鎖檔。
 - **驗證**：`pnpm audit` 剩 2 low（`esbuild`、`katex`，理由同 ADR-016）；`pnpm install --frozen-lockfile` 與 `pnpm run build`（Next.js 靜態建置）成功。
 - **重新考慮條件**：上游 `mermaid` 自己宣告 dompurify >=3.5.0 時，刪掉 `dompurify` override；minimatch 同 ADR-016。
+
+## 2026-12-25：文件站的 parse5、es-toolkit 告警
+
+`apps/docs/pnpm-workspace.yaml` 的覆寫加入 `parse5` 8.1.1（GHSA-wp8c-jm64-5g84）與 `es-toolkit` ^1.53.1。只影響文件網站，不影響 `agent-desktop` 執行檔。上層套件自己採用修正版時移除。
