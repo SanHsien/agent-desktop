@@ -8,7 +8,7 @@ use windows_sys::Win32::Security::Authorization::{SE_FILE_OBJECT, SetSecurityInf
 use windows_sys::Win32::Security::{
     AddAccessAllowedAceEx, CONTAINER_INHERIT_ACE, InitializeAcl, LUID_AND_ATTRIBUTES,
     OWNER_SECURITY_INFORMATION, SE_PRIVILEGE_ENABLED, SE_RESTORE_NAME, TOKEN_PRIVILEGES,
-    WinBuiltinGuestsSid, WinBuiltinUsersSid,
+    WinBuiltinGuestsSid, WinBuiltinUsersSid, WinLocalSystemSid,
 };
 use windows_sys::Win32::Storage::FileSystem::FILE_FLAG_BACKUP_SEMANTICS;
 
@@ -295,6 +295,12 @@ fn icacls(arguments: &[&str]) {
 /// of surfacing a bare "Access is denied".
 #[test]
 fn a_directory_that_denies_write_dac_is_refused_with_a_named_cause_and_the_path() {
+    if !enable_privilege(SE_RESTORE_NAME) {
+        eprintln!(
+            "skipping a_directory_that_denies_write_dac_is_refused_with_a_named_cause_and_the_path: SeRestorePrivilege not available"
+        );
+        return;
+    }
     let root = scratch_root("owner-denies-write-dac");
     let target = root.join("lockdir");
     std::fs::create_dir(&target).unwrap();
@@ -307,6 +313,8 @@ fn a_directory_that_denies_write_dac_is_refused_with_a_named_cause_and_the_path(
     );
     let grants = format!("{token_user}:(OI)(CI)RX");
     let path = target.to_string_lossy().into_owned();
+    let system = SidBuffer::well_known(WinLocalSystemSid).unwrap();
+    set_owner(&target, &system);
     icacls(&[
         &path,
         "/inheritance:r",
@@ -314,7 +322,6 @@ fn a_directory_that_denies_write_dac_is_refused_with_a_named_cause_and_the_path(
         "*S-1-5-18:(OI)(CI)F",
         &grants,
     ]);
-    icacls(&[&path, "/setowner", "*S-1-5-18"]);
 
     let error =
         directory::ensure_private(&target).expect_err("a SYSTEM-owned directory is refused");
@@ -336,7 +343,5 @@ fn a_directory_that_denies_write_dac_is_refused_with_a_named_cause_and_the_path(
         error.disposition,
         agent_desktop_core::DeliverySemantics::not_delivered()
     );
-    icacls(&[&path, "/setowner", &token_user]);
-    icacls(&[&path, "/grant", &format!("{token_user}:(OI)(CI)F")]);
     std::fs::remove_dir_all(&root).ok();
 }

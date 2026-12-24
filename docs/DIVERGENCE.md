@@ -49,7 +49,7 @@ Git 產品差異清單 + 表格
 | `crates/windows/src/system/capture/capture_test_support.rs` | capture 測試的隔離目錄明設私有 ACL，避免環境繼承權限影響測試 | 上游隔離目錄能通過 Windows 私有目錄驗證與 capture 測試 |
 | `crates/windows/src/system/capture/capture_window.rs` | 空影格檢查改用固定大小像素區塊，對齊 clippy 要求 | 上游保留空影格判定語意，capture 測試與 clippy 通過 |
 | `crates/windows/src/system/cursor_overlay/text_tests.rs` | 用 `fill` 填入卡片像素，取代逐像素賦值以符合 clippy | 上游測試保持相同像素輸入且 clippy 通過 |
-| `crates/windows/src/system/interaction_lease/directory_tests.rs` | 缺少 SeRestorePrivilege 時跳過異主目錄測試，並忽略部分清理錯誤；這會減少該環境的測試覆蓋 | 上游 fixture 可在無特權環境驗證拒絕行為，或保留可稽核的跳過理由及清理方式 |
+| `crates/windows/src/system/interaction_lease/directory_tests.rs` | 缺少 SeRestorePrivilege 時跳過兩項異主目錄測試，並忽略部分清理錯誤；這會減少該環境的測試覆蓋。`…denies_write_dac…` 改成先換擁有者再收緊權限，因為上游的順序在本 fork 的 runner 上 `icacls /setowner` 會失敗 | 上游 fixture 可在無特權環境驗證拒絕行為，或保留可稽核的跳過理由及清理方式 |
 | `crates/windows/src/system/interaction_lease/tests.rs` | lease scratch 目錄明設私有 ACL，避免繼承權限干擾 | 上游 scratch 目錄在 Windows 原生環境通過 lease 私有目錄測試 |
 | `crates/windows/src/system/launch.rs` | `absolute_cwd` 同樣拒絕網路與裝置命名空間路徑（工作目錄在 DLL 搜尋順序前段，且指向 UNC 會對遠端發 SMB）；新增 `launch_cwd_tests` 模組宣告 | 上游 `absolute_cwd` 同樣拒絕非本機磁碟路徑 |
 | `crates/windows/src/system/launch_app_paths.rs` | `App Paths` 登錄值若是網路或裝置路徑，在開檔前就略過；每個使用者自己的機碼任何程式都能寫，見 ADR-018 | 上游的 `App Paths` 解析同樣拒絕網路路徑 |
