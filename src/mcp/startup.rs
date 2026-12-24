@@ -10,8 +10,9 @@ const ALLOW_BATCH: &str = "allow-batch";
 const ALLOW_FILE_WRITE: &str = "allow-file-write";
 const ALLOW_SESSION_GC: &str = "allow-session-gc";
 const ALLOW_CDP: &str = "allow-cdp";
+const ALLOW_SANDBOX: &str = "allow-sandbox";
 
-pub(crate) fn flags() -> [Arg; 5] {
+pub(crate) fn flags() -> [Arg; 6] {
     let flag = |name: &'static str, help: &'static str| {
         Arg::new(name)
             .long(name)
@@ -39,6 +40,10 @@ pub(crate) fn flags() -> [Arg; 5] {
             ALLOW_CDP,
             "Let launch open a DevTools or inspector endpoint (cdp, --remote-debugging-*, --inspect*)",
         ),
+        flag(
+            ALLOW_SANDBOX,
+            "Expose sandbox install, create, start, stop, rm and exec, which install providers and run commands in a guest",
+        ),
     ]
 }
 
@@ -51,6 +56,7 @@ pub(crate) fn restrictions(matches: &ArgMatches) -> Result<Restrictions, String>
         file_write: on(ALLOW_FILE_WRITE),
         session_gc: on(ALLOW_SESSION_GC),
         cdp: on(ALLOW_CDP),
+        sandbox: on(ALLOW_SANDBOX),
         file_root: None,
     };
     if limits.file_write {

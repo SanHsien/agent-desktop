@@ -2,7 +2,7 @@ use std::path::Path;
 
 use agent_desktop_core::AppError;
 
-use crate::cli::Commands;
+use crate::cli::{Cli, Commands};
 use crate::cli_args::{cursor_overlay_action::CursorOverlayAction, trace::TraceAction};
 
 pub(crate) fn validate_optional(path: Option<&Path>) -> Result<(), AppError> {
@@ -17,6 +17,12 @@ pub(crate) fn validate_optional(path: Option<&Path>) -> Result<(), AppError> {
         ));
     }
     Ok(())
+}
+
+pub(crate) fn validate_call(cli: &Cli, command: &Commands) -> Result<(), AppError> {
+    validate_optional(cli.trace.as_deref())?;
+    validate_optional(cli.visual_debug.screenshot.as_deref())?;
+    validate_command(command)
 }
 
 pub(crate) fn validate_command(command: &Commands) -> Result<(), AppError> {

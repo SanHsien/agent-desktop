@@ -1,5 +1,6 @@
 //! Stdio MCP server. Every leaf CLI command is one tool, and every call runs that command through the CLI.
 
+mod bound_session;
 mod call;
 mod calls;
 mod catalog;
@@ -26,13 +27,16 @@ const MAX_MESSAGE_BYTES: usize = 4 * 1024 * 1024;
 const INSTRUCTIONS: &str = "\
 agent-desktop reads native accessibility trees and operates desktop apps. Each tool runs the \
 agent-desktop CLI command of the same name and returns its JSON envelope: ok with data, or ok \
-false with error; a call rejected before the command runs returns plain text. Read \
+false with error; a call rejected before the command runs returns plain text. desktop_sandbox_exec, \
+when listed, is the exception: its text is the guest command's own stdout, empty included, and isError follows \
+the guest's exit status. Read \
 desktop_skills_get with name \"desktop\" first for the observe-act loop, and with name \
 \"platform\" for what differs on this OS. The skills use CLI syntax: `agent-desktop snapshot \
 --app Finder` is desktop_snapshot with {\"app\": \"Finder\"}, and the input schema replaces \
 --help. Global flags (--session, --agent-id, --headed, --wait-for, --trace) are fixed \
-by how this server was started and cannot be passed per call. The user who started this server \
-turns launch, batch, file output and DevTools endpoints on with --allow-* flags: a tool that is \
+by how this server was started and cannot be passed per call; desktop_sandbox_exec gets none of \
+them, so put the guest command's flags in its args. The user who started this server turns launch, \
+batch, file output, sandbox changes and DevTools endpoints on with --allow-* flags: a tool that is \
 not listed is off, and a client is trusted like the user, not sandboxed. Refs such as \
 @s8f3k2p9:e1 come from \
 desktop_snapshot and go stale when the UI changes: on STALE_REF or AMBIGUOUS_TARGET, snapshot \
@@ -43,7 +47,7 @@ pub(crate) fn command() -> Command {
     Command::new("mcp")
         .about(
             "Serve every command as an MCP tool over stdio; global flags given here apply to every call. \
-             launch, batch, file output and DevTools endpoints are off unless an --allow-* flag turns them on",
+             launch, batch, file output, sandbox changes and DevTools endpoints are off unless an --allow-* flag turns them on",
         )
         .args(startup::flags())
 }
@@ -67,6 +71,7 @@ pub(crate) fn serve(matches: &ArgMatches) -> ExitCode {
             globals: forwarded_globals(matches),
             env: limits.to_env(),
         },
+        session: bound_session::BoundSession::new(session_pinned(matches)),
         calls: calls::Calls::default(),
     });
     let out = Arc::new(Mutex::new(std::io::stdout()));
@@ -114,6 +119,7 @@ pub(crate) fn serve(matches: &ArgMatches) -> ExitCode {
     for call in running {
         let _ = call.join();
     }
+    server.session.end_on_shutdown();
     ExitCode::SUCCESS
 }
 
@@ -144,6 +150,7 @@ fn read_message(input: &mut impl BufRead) -> Option<Result<Vec<u8>, RpcError>> {
 struct Server {
     tools: Vec<catalog::Tool>,
     setup: call::ChildSetup,
+    session: bound_session::BoundSession,
     calls: calls::Calls,
 }
 
@@ -236,7 +243,15 @@ impl Server {
             Some(Value::Object(arguments)) => arguments.clone(),
             Some(_) => return Err(RpcError::new(-32602, "Tool arguments must be an object")),
         };
-        Ok(call::call(tool, &arguments, &self.setup, &self.calls, id))
+        let setup = call::ChildSetup {
+            globals: self.session.globals(tool, &self.setup.globals),
+            env: self.setup.env.clone(),
+        };
+        let result = call::call(tool, &arguments, &setup, &self.calls, id);
+        if let Some(id) = self.session.observe(tool, &result["structuredContent"]) {
+            bound_session::end_session(&id);
+        }
+        Ok(result)
     }
 }
 
@@ -281,6 +296,11 @@ fn forwarded_globals(matches: &ArgMatches) -> Vec<String> {
     globals
 }
 
+fn session_pinned(matches: &ArgMatches) -> bool {
+    matches.value_source("session") == Some(ValueSource::CommandLine)
+        || std::env::var_os("AGENT_DESKTOP_SESSION").is_some()
+}
+
 fn write_line(out: &Mutex<std::io::Stdout>, message: &Value) {
     let Ok(mut out) = out.lock() else { return };
     let mut line = message.to_string();
@@ -290,7 +310,7 @@ fn write_line(out: &Mutex<std::io::Stdout>, message: &Value) {
         .and_then(|()| out.flush())
         .is_err()
     {
-        eprintln!("agent-desktop mcp: failed to write to stdout");
+        crate::diagnostic::note("agent-desktop mcp: failed to write to stdout");
     }
 }
 

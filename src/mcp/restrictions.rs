@@ -12,8 +12,8 @@ use super::confinement::{
 };
 use crate::cli::Commands;
 use crate::cli_args::{
-    cursor_overlay_action::CursorOverlayAction, session::SessionAction, system::LaunchArgs,
-    trace::TraceAction,
+    cursor_overlay_action::CursorOverlayAction, sandbox::SandboxActionCli, session::SessionAction,
+    system::LaunchArgs, trace::TraceAction,
 };
 
 pub(crate) const ALLOW_ENV: &str = "AGENT_DESKTOP_MCP_ALLOW";
@@ -30,6 +30,7 @@ pub(crate) struct Restrictions {
     pub file_write: bool,
     pub session_gc: bool,
     pub cdp: bool,
+    pub sandbox: bool,
     pub file_root: Option<PathBuf>,
 }
 
@@ -43,6 +44,7 @@ impl Restrictions {
             file_write: true,
             session_gc: true,
             cdp: true,
+            sandbox: true,
             file_root: None,
         }
     }
@@ -60,6 +62,7 @@ impl Restrictions {
             ("file-write", self.file_write),
             ("session-gc", self.session_gc),
             ("cdp", self.cdp),
+            ("sandbox", self.sandbox),
         ]
         .into_iter()
         .filter_map(|(name, on)| on.then_some(name))
@@ -87,6 +90,7 @@ impl Restrictions {
             file_write: has("file-write"),
             session_gc: has("session-gc"),
             cdp: has("cdp"),
+            sandbox: has("sandbox"),
             file_root,
         }
     }
@@ -108,6 +112,14 @@ impl Restrictions {
                     self.require(self.session_gc, "session gc", "--allow-session-gc")
                 }
                 _ => Ok(()),
+            },
+            Commands::Sandbox(args) => match args.action {
+                SandboxActionCli::List | SandboxActionCli::Status(_) => Ok(()),
+                _ => self.require(
+                    self.sandbox,
+                    "sandbox install, create, start, stop, rm and exec",
+                    "--allow-sandbox",
+                ),
             },
             Commands::Screenshot(args) => self.check_optional_path(args.output_path.as_deref()),
             Commands::ClipboardGet(args) => self.check_optional_path(args.out.as_deref()),

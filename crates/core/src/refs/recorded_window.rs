@@ -16,7 +16,18 @@ pub(crate) fn recorded_window(
 ) -> Result<WindowInfo, AdapterError> {
     if entry.source.is_process_owned() {
         return crate::system::app_lookup::live_process_owner(adapter, entry, deadline)
-            .map_err(adapter_error);
+            .map_err(AppError::into_adapter_error);
+    }
+    if let Some(window_id) = entry.source.source_window_id.as_deref()
+        && let Some(process) = entry.process.identity()
+        && let Some(window) = adapter.recorded_surface_window(
+            process,
+            window_id,
+            entry.source.source_surface,
+            deadline,
+        )?
+    {
+        return Ok(window);
     }
     let resolved = crate::snapshot::resolve_window_for_surface(
         adapter,
@@ -26,10 +37,11 @@ pub(crate) fn recorded_window(
         deadline,
     );
     let mut failure = None;
-    match resolved {
+    match resolved.map_err(AppError::into_adapter_error) {
         Ok(window) if belongs_to_entry(&window, entry) => return Ok(window),
         Ok(_) => {}
-        Err(error) => failure = Some(adapter_error(error)),
+        Err(error) if error.code == crate::ErrorCode::WindowNotFound => {}
+        Err(error) => failure = Some(error),
     }
     if entry.source.source_window_id.is_some() {
         return Err(failure.unwrap_or_else(gone));
@@ -51,19 +63,6 @@ pub(crate) fn recorded_window(
     }
 }
 
-/// An error from the app-level lookups, flattened to the adapter error the
-/// resolvers return.
-pub(crate) fn adapter_error(error: AppError) -> AdapterError {
-    match error {
-        AppError::Adapter(error) => error,
-        other => AdapterError::internal(other.to_string()),
-    }
-}
-
-fn gone() -> AdapterError {
-    AdapterError::stale_ref_because("The window the ref was captured from is gone")
-}
-
 fn ambiguous_window(candidates: usize) -> AdapterError {
     AdapterError::ambiguous_target(
         "The saved ref records no window id and more than one window of its process could be the one it was captured from",
@@ -77,6 +76,10 @@ fn ambiguous_window(candidates: usize) -> AdapterError {
         "complete": true,
         "candidates": candidates,
     }))
+}
+
+fn gone() -> AdapterError {
+    AdapterError::stale_ref_because("The window the ref was captured from is gone")
 }
 
 /// Whether a live window is the one the entry was captured from: the owner kind,

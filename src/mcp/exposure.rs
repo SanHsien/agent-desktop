@@ -17,6 +17,8 @@ pub(crate) fn tool_exposed(path: &[String], limits: &Restrictions) -> bool {
         ["launch"] => limits.launch,
         ["batch"] => limits.batch,
         ["session", "gc"] => limits.session_gc,
+        ["sandbox", "list" | "status"] => true,
+        ["sandbox", ..] => limits.sandbox,
         _ => true,
     }
 }

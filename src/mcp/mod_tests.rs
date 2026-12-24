@@ -5,6 +5,7 @@ fn server() -> Server {
     Server {
         tools: catalog::tools(&Restrictions::default()),
         setup: call::ChildSetup::default(),
+        session: bound_session::BoundSession::new(false),
         calls: calls::Calls::default(),
     }
 }
@@ -69,7 +70,7 @@ fn unknown_tools_are_protocol_errors() {
 
 #[test]
 fn instructions_name_only_tools_that_exist() {
-    let names = catalog::tools(&Restrictions::default())
+    let names = catalog::tools(&Restrictions::all_allowed())
         .into_iter()
         .map(|tool| tool.name)
         .collect::<Vec<_>>();

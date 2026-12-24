@@ -353,3 +353,30 @@
 ## 2026-12-25：文件站的 parse5、es-toolkit 告警
 
 `apps/docs/pnpm-workspace.yaml` 的覆寫加入 `parse5` 8.1.1（GHSA-wp8c-jm64-5g84）與 `es-toolkit` ^1.53.1。只影響文件網站，不影響 `agent-desktop` 執行檔。上層套件自己採用修正版時移除。
+
+## ADR-018: 併入上游 v1.4.1（2026-12-25）
+
+- **觸發**：上游 2026-12-09 發 `v1.4.1`（`e00ed7ab`）。檢查器列出 106 個 commit、150 筆 PR（#681 至 #877）、26 筆 issue（#685 至 #899），17 筆釘住的 PR 全部已關閉。
+- **決策**：以 `git merge --no-ff` 併入 `v1.4.1`；上游的 tag 不推到 origin。
+- **取回上游版本（本 fork 的改法退役）**：
+  - 桌面附加：上游在列舉失敗時自己附加預設桌面（`attach_default_desktop`），本 fork 的 `attach_input_desktop()`（ADR-007）與它在視窗列舉、GDI 截圖、FFI 測試的呼叫移除。
+  - 相同控制項的建議文字：上游已不再建議用座標點擊挑選（ADR-011 F5）。
+  - `ProvisionalHandle`（ADR-011 F6）：只是型別包裝，上游已重寫這段輪詢，不再維護。
+  - 上游刪掉的 Windows、Linux live 測試與測試程式（#663），本 fork 對它們的穩定度修正一併刪除。
+- **保留**：
+  - ref 沒有 window id 且同一行程有多個視窗時拒絕，不取第一個（ADR-011 F7）。
+  - 啟動程式、`--cwd` 與檔案參數拒絕網路與裝置路徑。
+  - MCP 預設關閉 `launch`、`batch`、檔案輸出、`session gc`、CDP。
+  - `require_private` 接受 OWNER RIGHTS 與 CREATOR OWNER，session 根目錄也做私有檢查。
+- **併入時補上的限制（上游新功能會繞過本 fork 防線的地方）**：
+  - `sandbox`（新指令）能安裝供應者並在來賓系統執行指令。MCP 只開放 `list` 與 `status`，其餘要 `--allow-sandbox`。
+  - `sandbox exec` 在 `main` 提前分支，不經過一般的政策檢查，所以在分支前先查 MCP 限制；這個子行程不帶全域參數，但一樣帶著限制的環境變數。
+  - 批次項目只呼叫 `preflight`、不經過上游新的 `admit`；兩個入口都先查檔案路徑與 MCP 限制。
+  - `launch` 新增從 `App Paths` 登錄機碼找程式。登錄值是網路或裝置路徑時，在開檔前略過。
+- **PR 軸（150 筆）**：90 筆已合併，隨本次併入（部分先合進堆疊分支，再隨收尾 PR 進 `main`）。46 筆關閉未合併，不採用；其中 Windows 的 #686、#690、#693、#752、#753、#754 是社群版本，對應的 issue 都已結案。14 筆仍開啟：
+  - #794（舊式 GDI 截圖標成不透明）、#820（`check_architecture.py` 自我測試在 Windows 的路徑問題，本 fork 已有等效的一行修正）列入 `monitored`。
+  - 其餘 12 筆是 Linux、游標動畫、文件測試與 `--since` 差異快照（#741），等合併。
+- **issue 軸（26 筆）**：22 筆已關閉。仍開啟 4 筆：#691（執行檔未簽章被 Smart App Control 擋，本 fork 不簽章）、#747（拖放檔案的功能提案）、#757（Linux）、#821（文件測試）。先前監看的 #578、#617、#647、#677 上游都已關閉。
+- **監看項目**：先前 17 筆已關閉的移除，#400 沒變、保留。
+- **水位**：release `v1.4.1`、PR #877、issue #899，都是檢查器報告寫的上限。
+- **重新考慮條件**：上游自己為 MCP 加入預設關閉的限制時，改用上游的做法。

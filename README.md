@@ -108,7 +108,7 @@ agent-desktop snapshot --app "記事本" -i
 每次呼叫輸出標準 JSON Envelope：
 ```json
 {
-  "version": "2.6",
+  "version": "2.7",
   "ok": true,
   "command": "snapshot",
   "data": {
@@ -132,6 +132,10 @@ agent-desktop snapshot --app "記事本" -i
   }
 }
 ```
+
+- **Ref 只屬於產生它的快照。** 沒帶快照編號的 `@e8` 會回 `INVALID_ARGS`；畫面改變後回 `STALE_REF` 或 `AMBIGUOUS_TARGET`，重新快照再用新的 ref。
+- **同一程式開了多個視窗**會回 `AMBIGUOUS_TARGET`，候選視窗編號在 `error.details`，用 `--window-id` 指定其中一個。
+- **預設不搶前景**（headless）：ref 操作走無障礙 API，不移動滑鼠；使用者明確要求時才加 `--headed`。
 
 ---
 
@@ -160,7 +164,7 @@ agent-desktop snapshot --app "記事本" -i
 
 ## 📋 支援命令索引
 
-`agent-desktop` 提供 60 個命令名稱與 56 個即時作業命令（It ships 60 command names, 56 operational commands. The other four (`key-down`, `key-up`, `mouse-down`, `mouse-up`) refuse to run until a daemon can release a held key or button）：
+`agent-desktop` 提供 61 個命令名稱與 57 個即時作業命令（It ships 61 command names, 57 operational commands. The other four (`key-down`, `key-up`, `mouse-down`, `mouse-up`) refuse to run until a daemon can release a held key or button）：
 
 | 分類群組 | 包含命令 | 核心功能 |
 |---|---|---|
@@ -171,6 +175,7 @@ agent-desktop snapshot --app "記事本" -i
 | **通知系統** | `list-notifications`, `dismiss-notification`, `dismiss-all-notifications`, `notification-action` | 讀取系統通知中心、清除通知、觸發通知動作 |
 | **系統剪貼簿** | `clipboard-get`, `clipboard-set`, `clipboard-clear` | 安全讀取、寫入與清空系統剪貼簿內容 |
 | **工作階段與追蹤** | `wait`, `session`, `trace`, `cursor-overlay` | 延遲等待、追蹤錄製、除錯指標疊加層 |
+| **沙盒** | `sandbox` | 安裝供應者、建立與操作本機沙盒（Windows 尚無可用的供應者） |
 | **系統與環境** | `status`, `permissions`, `version`, `batch`, `skills` | 權限指引、版本資訊、批次執行封裝、內建 Skill 指令匯出 |
 
 ---
@@ -185,7 +190,9 @@ agent-desktop snapshot --app "記事本" -i
 
 `type`、`set-value`、`clipboard-set` 可加 `--stdin` 從標準輸入讀文字，避免機密出現在行程參數；批次 JSON 內的文字會出現在行程參數，機密步驟請分開執行。
 
-MCP client 等同簽入使用者本人，**不是沙盒**。本 fork 預設關閉會執行任意程式、寫檔或刪除的工具，分別用 `agent-desktop mcp --allow-launch`（`launch`）、`--allow-batch`（`batch`）、`--allow-file-write`（檔案輸出；路徑限制在 `<session 目錄>/mcp-output`，啟動時建立，需要 `--session`）、`--allow-session-gc`（`session gc`，會刪除狀態目錄下已結束或過期的 session，範圍不只 MCP 的輸出）、`--allow-cdp`（DevTools／inspector 啟動）開啟。`press`、`key-down`、`key-up`、`close-app` 沒有 `force`，所以危險組合封鎖（`win+r`、`alt+f4` 等）在 batch 內也一律生效，MCP 也不能強制終止程序；MCP 的 `launch` 沒有 `cwd`，也不接受 `PATH`、`PSModulePath`、`PYTHONPATH`、`CLASSPATH`、`DOTNET_STARTUP_HOOKS` 這類決定載入哪個程式或模組、或指定會被執行的輔助程式的環境變數（另含 `RUBYOPT`、`PERL5OPT`、`PYTHONHOME`、`BASH_ENV`、`OPENSSL_CONF`、`WEBVIEW2_BROWSER_EXECUTABLE_FOLDER`、`JAVA_HOME`、`OPENSSL_ENGINES`、`OPENSSL_MODULES`、`GIT_SSH_COMMAND`、`GIT_CONFIG_*`，以及 .NET／CoreCLR 的 profiler 設定 `COR_*`、`CORECLR_*`、`DOTNET_*` 中含 `PROFIL` 者），且環境變數名稱必須是 ASCII。`--require`、`--import`、`--loader`、`--experimental-loader`、`--openssl-config`、`--snapshot-blob`、`-r module` 與 JVM 的 `-javaagent:`、`-agentpath:` 載入參數（檢查所有 `--env` 的值，含 `NODE_OPTIONS`；`_` 視同 `-`，名稱中夾引號或跳脫字元也照樣辨識；獨立的小寫 `-r` 不分程式一律拒絕，例如 `code -r`、`LESS=-r` 無法經 MCP 使用，`LESS=-R` 可以；`gpg --import` 這類同名長選項也會被擋），以及 `ELECTRON_RUN_AS_NODE`、`ELECTRON_NO_ASAR`、`ELECTRON_OVERRIDE_DIST_PATH`、`ELECTRON_TRASH`，即使開啟 `--allow-cdp` 仍拒絕。`NODE_OPTIONS` 改用白名單：只准 `--inspect`、`--inspect-brk`、`--inspect-port`、`--inspect-wait`、`--debug-port`，且仍要 `--allow-cdp`，其他任何選項都拒絕；`WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` 同樣只准 `--remote-debugging-port`、`--remote-allow-origins`，`JAVA_TOOL_OPTIONS`、`_JAVA_OPTIONS`、`JDK_JAVA_OPTIONS`、`IBM_JAVA_OPTIONS`、`OPENJ9_JAVA_OPTIONS` 只准 `-agentlib:jdwp=…`，子選項限端點設定，`transport` 限 `dt_socket`、`dt_shmem`。這些清單與 DevTools／inspector／JDWP／Firefox `start-debugger-server` 標記都是縱深防禦，不是邊界。**`--allow-launch` 開啟後，client 可以啟動 `cmd` 或 `powershell`，所以 `--allow-cdp` 只擋直接的 DevTools 與 inspector 參數和環境變數，不是獨立的硬邊界。** Windows 的 `launch` 在所有模式都拒絕網路（UNC）與裝置路徑。Windows CLI 的剪貼簿檔案、游標圖片、截圖與 trace 路徑（含全域選項及 batch 項目）在存取檔案前拒絕 UNC 與裝置命名空間；仍接受本機相對路徑與磁碟路徑。理由見 [docs/fork/DECISIONS.md](docs/fork/DECISIONS.md) ADR-011。
+給 `mcp` 的全域參數（如 `--session`、`--headed`、`--trace`）套用到每次呼叫，`sandbox exec` 除外（來賓指令自帶參數）。啟動時沒給 `--session`，就沿用自己 `desktop_session_start` 建立的工作階段，直到 `desktop_session_end` 或結束。
+
+MCP client 等同簽入使用者本人，**不是沙盒**。本 fork 預設關閉會執行任意程式、寫檔或刪除的工具，分別用 `agent-desktop mcp --allow-launch`（`launch`）、`--allow-batch`（`batch`）、`--allow-file-write`（檔案輸出；路徑限制在 `<session 目錄>/mcp-output`，啟動時建立，需要 `--session`）、`--allow-session-gc`（`session gc`，會刪除狀態目錄下已結束或過期的 session，範圍不只 MCP 的輸出）、`--allow-cdp`（DevTools／inspector 啟動）、`--allow-sandbox`（`sandbox install`、`create`、`start`、`stop`、`rm`、`exec`；`list` 與 `status` 不受限）開啟。`press`、`key-down`、`key-up`、`close-app` 沒有 `force`，所以危險組合封鎖（`win+r`、`alt+f4` 等）在 batch 內也一律生效，MCP 也不能強制終止程序；MCP 的 `launch` 沒有 `cwd`，也不接受 `PATH`、`PSModulePath`、`PYTHONPATH`、`CLASSPATH`、`DOTNET_STARTUP_HOOKS` 這類決定載入哪個程式或模組、或指定會被執行的輔助程式的環境變數（另含 `RUBYOPT`、`PERL5OPT`、`PYTHONHOME`、`BASH_ENV`、`OPENSSL_CONF`、`WEBVIEW2_BROWSER_EXECUTABLE_FOLDER`、`JAVA_HOME`、`OPENSSL_ENGINES`、`OPENSSL_MODULES`、`GIT_SSH_COMMAND`、`GIT_CONFIG_*`，以及 .NET／CoreCLR 的 profiler 設定 `COR_*`、`CORECLR_*`、`DOTNET_*` 中含 `PROFIL` 者），且環境變數名稱必須是 ASCII。`--require`、`--import`、`--loader`、`--experimental-loader`、`--openssl-config`、`--snapshot-blob`、`-r module` 與 JVM 的 `-javaagent:`、`-agentpath:` 載入參數（檢查所有 `--env` 的值，含 `NODE_OPTIONS`；`_` 視同 `-`，名稱中夾引號或跳脫字元也照樣辨識；獨立的小寫 `-r` 不分程式一律拒絕，例如 `code -r`、`LESS=-r` 無法經 MCP 使用，`LESS=-R` 可以；`gpg --import` 這類同名長選項也會被擋），以及 `ELECTRON_RUN_AS_NODE`、`ELECTRON_NO_ASAR`、`ELECTRON_OVERRIDE_DIST_PATH`、`ELECTRON_TRASH`，即使開啟 `--allow-cdp` 仍拒絕。`NODE_OPTIONS` 改用白名單：只准 `--inspect`、`--inspect-brk`、`--inspect-port`、`--inspect-wait`、`--debug-port`，且仍要 `--allow-cdp`，其他任何選項都拒絕；`WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` 同樣只准 `--remote-debugging-port`、`--remote-allow-origins`，`JAVA_TOOL_OPTIONS`、`_JAVA_OPTIONS`、`JDK_JAVA_OPTIONS`、`IBM_JAVA_OPTIONS`、`OPENJ9_JAVA_OPTIONS` 只准 `-agentlib:jdwp=…`，子選項限端點設定，`transport` 限 `dt_socket`、`dt_shmem`。這些清單與 DevTools／inspector／JDWP／Firefox `start-debugger-server` 標記都是縱深防禦，不是邊界。**`--allow-launch` 開啟後，client 可以啟動 `cmd` 或 `powershell`，所以 `--allow-cdp` 只擋直接的 DevTools 與 inspector 參數和環境變數，不是獨立的硬邊界。** Windows 的 `launch` 在所有模式都拒絕網路（UNC）與裝置路徑。Windows CLI 的剪貼簿檔案、游標圖片、截圖與 trace 路徑（含全域選項及 batch 項目）在存取檔案前拒絕 UNC 與裝置命名空間；仍接受本機相對路徑與磁碟路徑。理由見 [docs/fork/DECISIONS.md](docs/fork/DECISIONS.md) ADR-011。
 
 ---
 

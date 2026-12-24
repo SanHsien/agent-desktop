@@ -1,8 +1,12 @@
+use std::sync::Arc;
+
 use agent_desktop_core::{AdapterError, Deadline, ErrorCode, WindowInfo};
 
-use super::window_id;
-use super::window_ops::windows_of_process;
+use super::window_ops::{require_complete_frames, windows_of_process};
+use crate::system::bus::window_id;
+use crate::system::display::session_capabilities::SessionCapabilities;
 use crate::system::process::liveness::{Liveness, liveness};
+use crate::system::registry::registry_frames::RootRead;
 use crate::system::{SharedBus, shell};
 
 fn not_found(detail: &str) -> AdapterError {
@@ -18,7 +22,7 @@ fn not_found(detail: &str) -> AdapterError {
 /// `APP_UNRESPONSIVE` for its application either way, never a closed window.
 pub(crate) fn verify(
     expected: &WindowInfo,
-    live: Vec<WindowInfo>,
+    (live, read): (Vec<WindowInfo>, RootRead),
     process: Liveness,
 ) -> Result<WindowInfo, AdapterError> {
     if process == Liveness::Stopped {
@@ -35,6 +39,7 @@ pub(crate) fn verify(
         ));
     };
     let Some(found) = live.into_iter().find(|window| window.id == expected.id) else {
+        require_complete_frames(read)?;
         return Err(not_found("The window is no longer open"));
     };
     if found.pid != expected.pid || found.process_instance.as_deref() != Some(instance) {
@@ -47,16 +52,17 @@ pub(crate) fn verify(
 
 pub(crate) fn resolve_window_strict(
     bus: &SharedBus,
+    caps: &Arc<SessionCapabilities>,
     expected: &WindowInfo,
     deadline: Deadline,
 ) -> Result<WindowInfo, AdapterError> {
     window_id::decode(&expected.id)?;
     if shell::is_shell_window(expected) {
-        shell::window_gate::verify(bus, &expected.id, deadline)?;
+        shell::hit::verify(bus, &expected.id, deadline)?;
         return Ok(expected.clone());
     }
     let pid = expected.pid.get();
-    let live = windows_of_process(bus, pid, deadline)?;
+    let live = windows_of_process(bus, caps, pid, deadline)?;
     let process = expected
         .process_instance
         .as_deref()

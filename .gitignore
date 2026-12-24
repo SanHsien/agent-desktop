@@ -97,3 +97,4 @@ npm/bin/.launcher-notice-*
 # Fork maintenance reports
 upstream-review-report.md
 dependency-freshness-report.md
+specs/**/*_TTrace_*
