@@ -283,6 +283,19 @@ jobs:
       - name: Build stripped release binary
         run: cargo build --locked --release -p agent-desktop
 
+      # Fork: moved from the removed macOS job.
+      - name: Verify shipped binary version flag
+        shell: bash
+        run: |
+          PACKAGE_ID=$(cargo pkgid -p agent-desktop)
+          EXPECTED_VERSION=${PACKAGE_ID##*@}
+          EXPECTED_OUTPUT="agent-desktop $EXPECTED_VERSION"
+          ACTUAL_OUTPUT=$(target/release/agent-desktop.exe --version | tr -d '\r')
+          if [ "$ACTUAL_OUTPUT" != "$EXPECTED_OUTPUT" ]; then
+            echo "FAIL: expected '$EXPECTED_OUTPUT', got '$ACTUAL_OUTPUT'"
+            exit 1
+          fi
+
       - name: Windows E2E contract gate (scan and self-test halves)
         shell: powershell
         run: powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check-e2e-windows-contract.ps1 -SelfTest
@@ -578,11 +591,10 @@ jobs:
 
       - name: Verify header matches source (cbindgen --verify)
         if: matrix.target == 'x86_64-pc-windows-msvc'
-        run: >
-          cbindgen crates/ffi
-          --config crates/ffi/cbindgen.toml
-          --output crates/ffi/include/agent_desktop.h
-          --verify
+        # Fork: diffed instead of --verify, which rejects the CRLF a Windows checkout writes.
+        run: |
+          cbindgen crates/ffi --config crates/ffi/cbindgen.toml --output "$RUNNER_TEMP/agent_desktop.h"
+          diff --strip-trailing-cr crates/ffi/include/agent_desktop.h "$RUNNER_TEMP/agent_desktop.h"
 
       - name: Build FFI dylib (stub adapter)
         if: matrix.target == 'x86_64-pc-windows-msvc'
@@ -616,6 +628,7 @@ jobs:
         if: matrix.target == 'x86_64-pc-windows-msvc'
         env:
           AD_EXPECT_STUB: "1"
+          PYTHONUTF8: "1"
         run: >
           python tests/ffi-python/smoke.py
           "${{ steps.dylib.outputs.path }}"
