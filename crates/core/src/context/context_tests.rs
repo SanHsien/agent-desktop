@@ -263,8 +263,6 @@ fn trace_on_session_writes_segment_without_explicit_trace_flag() {
     let trace_dir = crate::refs::refs_store::RefStore::for_session(Some(&manifest.id))
         .unwrap()
         .trace_dir();
-    // Recording drops an event rather than wait more than 50 ms for its lock, and a loaded CI runner
-    // can miss that; the property here is that recording is on, not that one attempt wins the race.
     let segment = crate::trace::trace_file::segment_path_for_dir(&trace_dir);
     for _ in 0..20 {
         context
