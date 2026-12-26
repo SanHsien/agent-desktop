@@ -387,3 +387,4 @@
 - 原本只在被移除的工作裡跑的檢查都留著：原始碼規則、架構邊界、政策分離移到 `Format`；npm 套件、發佈腳本、檢視器測試移到 `Test (Windows)`；標頭核對與替身轉接層測試改在 x64 Windows 目標跑。
 - `release.yml`（只在上游 repo 執行）與 `release-dry-run.yml`（六平台建置演練）在 GitHub 上停用，檔案保留；可用 `gh workflow enable` 復原。
 - macOS、Linux 的產品程式碼照上游保留，本 fork 不驗證它們。
+- 追蹤紀錄只等鎖 50 毫秒，等不到就放棄那一筆，以免拖慢指令。CI 很忙時 `trace_on_session_writes_segment_without_explicit_trace_flag` 會因此失敗，測試改成最多試 20 次；產品行為不變。

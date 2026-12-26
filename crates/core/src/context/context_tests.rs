@@ -260,12 +260,20 @@ fn trace_on_session_writes_segment_without_explicit_trace_flag() {
     .unwrap();
     let context = CommandContext::new(Some(manifest.id.clone()), None, false).unwrap();
     assert!(context.trace_enabled());
-    context
-        .trace("session.event", json!({ "ok": true }))
-        .unwrap();
     let trace_dir = crate::refs::refs_store::RefStore::for_session(Some(&manifest.id))
         .unwrap()
         .trace_dir();
+    // Recording drops an event rather than wait more than 50 ms for its lock, and a loaded CI runner
+    // can miss that; the property here is that recording is on, not that one attempt wins the race.
+    let segment = crate::trace::trace_file::segment_path_for_dir(&trace_dir);
+    for _ in 0..20 {
+        context
+            .trace("session.event", json!({ "ok": true }))
+            .unwrap();
+        if segment.exists() {
+            break;
+        }
+    }
     let trace = crate::trace::trace_read::read_merged(&trace_dir, &Default::default()).unwrap();
     assert_eq!(trace.segments.len(), 1);
     assert!(

@@ -37,6 +37,10 @@
       "deferredLatest": "1.1.7",
       "reason": "Exact or series pin in crates/linux/Cargo.toml, a manifest this fork keeps identical to upstream. Checked 2026-12-25: upstream v1.4.1 (e00ed7ab) pins the same version, so the floor moves with the next upstream sync (docs/fork/DECISIONS.md, ADR-006 point 3 and ADR-018)."
     },
+    "smallvec": {
+      "deferredLatest": "2.0.0",
+      "reason": "New major version seen 2026-12-26. The workspace declares 1.13 in a manifest this fork keeps identical to upstream, and 2.x changes the type's parameters, so it moves with the next upstream sync (docs/fork/DECISIONS.md, ADR-006 point 3)."
+    },
     "uiautomation": {
       "deferredLatest": "0.26.0",
       "reason": "Exact or series pin in crates/windows/Cargo.toml, a manifest this fork keeps identical to upstream. Checked 2026-12-25: upstream v1.4.1 (e00ed7ab) pins the same version, so the floor moves with the next upstream sync (docs/fork/DECISIONS.md, ADR-006 point 3 and ADR-018)."
