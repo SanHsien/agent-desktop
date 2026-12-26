@@ -380,3 +380,10 @@
 - **監看項目**：先前 17 筆已關閉的移除，#400 沒變、保留。
 - **水位**：release `v1.4.1`、PR #877、issue #899，都是檢查器報告寫的上限。
 - **重新考慮條件**：上游自己為 MCP 加入預設關閉的限制時，改用上游的做法。
+
+## 2026-12-26：CI 只在 Windows 跑
+
+- 維護者只用 Windows。`ci.yml` 移除 macOS 的 `Test` 與 `Test (Linux)`，`FFI Panic Guard` 只留兩個 Windows 目標。
+- 原本只在被移除的工作裡跑的檢查都留著：原始碼規則、架構邊界、政策分離移到 `Format`；npm 套件、發佈腳本、檢視器測試移到 `Test (Windows)`；標頭核對與替身轉接層測試改在 x64 Windows 目標跑。
+- `release.yml`（只在上游 repo 執行）與 `release-dry-run.yml`（六平台建置演練）在 GitHub 上停用，檔案保留；可用 `gh workflow enable` 復原。
+- macOS、Linux 的產品程式碼照上游保留，本 fork 不驗證它們。

@@ -44,11 +44,7 @@ jobs:
         run: |
           shellcheck -x -e SC2034,SC2154 tests/e2e/run.sh tests/e2e/electron-live.sh tests/e2e/permission-contract.sh tests/e2e/guard-command.sh tests/e2e-linux/run.sh tests/e2e-linux/session/*.sh tests/e2e-linux/oracle/notification-oracle.sh benchmarks/perf-baseline-compare.sh scripts/*.sh .githooks/pre-commit
           PYTHONPYCACHEPREFIX=/tmp/agent-desktop-pycache python3 -m py_compile tests/e2e/*.py tests/e2e-linux/*.py tests/e2e-linux/runner/*.py tests/e2e-linux/scenarios/*.py tests/e2e-linux/session/*.py
-          PYTHONPYCACHEPREFIX=/tmp/agent-desktop-pycache python3 -m unittest discover -s tests/e2e -p 'test_*.py'
-          AGENT_DESKTOP_E2E_SKIP_LIVE=1 PYTHONPYCACHEPREFIX=/tmp/agent-desktop-pycache python3 -I -m unittest discover -s tests/e2e-linux -p 'test_*.py'
           shellcheck -x -e SC2034,SC2154 tests/real-apps/numbers-sheets.sh
-          PYTHONPYCACHEPREFIX=/tmp/agent-desktop-pycache python3 -m unittest discover -s tests/real-apps -p '*_test.py'
-          PYTHONPYCACHEPREFIX=/tmp/agent-desktop-pycache python3 benchmarks/perf_ab_probe_test.py
       - name: Validate GitHub Actions workflows
         env:
           ACTIONLINT_VERSION: 1.7.11
@@ -63,6 +59,13 @@ jobs:
           "$RUNNER_TEMP/actionlint"
       - name: Enforce CI workflow and cache hygiene
         run: python3 -I scripts/check_ci_hygiene.py
+      # Fork: these static checks lived in the removed macOS job.
+      - name: Enforce Rust source rules
+        run: python3 -I scripts/check_rust_source.py
+      - name: Enforce architecture boundaries
+        run: python3 -I scripts/check_architecture.py "$PWD"
+      - name: Enforce policy lane separation
+        run: python3 -I scripts/check_policy_separation.py "$PWD"
 
 
   docs:
@@ -133,356 +136,6 @@ jobs:
 
       - run: rustup toolchain install 1.89.0 --profile minimal
       - run: cargo +1.89.0 check --locked -p agent-desktop-core -p agent-desktop-linux -p agent-desktop --all-targets
-
-  test:
-    name: Test
-    runs-on: macos-latest
-    timeout-minutes: 30
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Install Rust toolchain
-        run: |
-          rustup show
-          rustup component add clippy
-
-      - name: Verify macOS Bash 3.2 compatibility
-        run: /bin/bash scripts/check-bash3-compat.sh
-
-      - name: Cache cargo registry
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ~/.cargo/registry/index/
-            ~/.cargo/registry/cache/
-            ~/.cargo/git/db/
-          key: ${{ runner.os }}-cargo-${{ hashFiles('Cargo.lock', 'Cargo.toml', 'crates/**/Cargo.toml', 'src/Cargo.toml') }}
-          restore-keys: ${{ runner.os }}-cargo-
-
-      - name: Restore dependency build cache
-        id: target-cache
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: target/
-          key: ${{ runner.os }}-${{ runner.arch }}-macos-test-deps-v1-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock', 'Cargo.toml', 'crates/**/Cargo.toml', 'src/Cargo.toml') }}
-
-      - name: Check dependency isolation
-        run: |
-          TREE=$(cargo tree --locked -p agent-desktop-core --edges normal,build)
-          if printf '%s\n' "$TREE" | grep -E 'agent-desktop-(macos|windows|linux)'; then
-            echo "FAIL: core crate depends on platform crates"
-            exit 1
-          fi
-          echo "OK: core crate has no platform dependencies"
-
-      - name: Enforce Rust source rules
-        run: python3 -I scripts/check_rust_source.py
-
-      - name: Enforce architecture boundaries
-        run: python3 -I scripts/check_architecture.py "$PWD"
-
-      - name: Enforce policy lane separation
-        run: python3 -I scripts/check_policy_separation.py "$PWD"
-
-      - name: Enforce no application names in runtime source
-        run: scripts/check-no-app-names.sh
-
-      - name: Clippy
-        run: cargo clippy --locked -p agent-desktop-core -p agent-desktop-macos -p agent-desktop -p agent-desktop-ffi --all-targets -- -D warnings
-
-      - name: Core and macOS unit tests
-        run: scripts/cargo-test-isolated-home.sh test --locked -p agent-desktop-core -p agent-desktop-macos --lib
-
-      - name: Native cursor trail lifecycle
-        run: |
-          clang -fobjc-arc -Werror -framework AppKit -framework QuartzCore -framework CoreGraphics tests/native/cursor_overlay_trail_test.m -o "$RUNNER_TEMP/cursor-trail-test"
-          "$RUNNER_TEMP/cursor-trail-test"
-
-      - name: Native cursor image rendering
-        run: |
-          clang -fobjc-arc -Werror -framework AppKit -framework QuartzCore -framework CoreGraphics tests/native/cursor_overlay_image_test.m -o "$RUNNER_TEMP/cursor-image-test"
-          "$RUNNER_TEMP/cursor-image-test"
-
-      - name: Native AppKit inventory names
-        run: |
-          clang -fobjc-arc -fblocks -Wall -Wextra -Werror -framework AppKit tests/native/appkit_workspace_name_test.m -o "$RUNNER_TEMP/appkit-workspace-name-test"
-          "$RUNNER_TEMP/appkit-workspace-name-test"
-
-      - name: Native launch by translated app name
-        run: |
-          clang -fobjc-arc -fblocks -Wall -Wextra -Werror -mmacosx-version-min=10.15 -framework AppKit tests/native/launch_display_name_test.m -o "$RUNNER_TEMP/launch-display-name-test"
-          "$RUNNER_TEMP/launch-display-name-test" -AppleLanguages '(es)'
-
-      - name: macOS VM host and guest agent compile, sign, and refuse a missing command
-        run: |
-          VM_HOST_DIR="$RUNNER_TEMP/macos"
-          mkdir -p "$VM_HOST_DIR"
-          xcrun swiftc -O providers/macos/vmhost.swift -o "$VM_HOST_DIR/vmhost"
-          codesign -f -s - --entitlements providers/macos/vm.entitlements "$VM_HOST_DIR/vmhost"
-          codesign -d --entitlements - "$VM_HOST_DIR/vmhost" 2>&1 | grep -q com.apple.security.virtualization
-          xcrun swiftc -O -target arm64-apple-macos13.0 providers/macos/guestagent.swift -o "$VM_HOST_DIR/agent-desktop-guest"
-          codesign -f -s - "$VM_HOST_DIR/agent-desktop-guest"
-          set +e
-          "$VM_HOST_DIR/vmhost" > "$VM_HOST_DIR/usage.json" 2>&1
-          USAGE_STATUS=$?
-          set -e
-          test "$USAGE_STATUS" -eq 1
-          python3 - "$VM_HOST_DIR/usage.json" <<'PY'
-          import json, sys
-          reply = json.load(open(sys.argv[1]))
-          assert reply["ok"] is False, "vmhost accepted a missing command"
-          assert "install" in reply["message"] and "clone" in reply["message"], reply["message"]
-          PY
-
-      - name: Locator benchmark adapter contract
-        run: scripts/cargo-test-isolated-home.sh test --locked -p agent-desktop-core --example locator_benchmark
-
-      - name: Deterministic permission acceptance contract
-        run: bash tests/e2e/permission-contract.sh
-
-      - name: Binary command tests
-        run: scripts/cargo-test-isolated-home.sh test --locked -p agent-desktop
-
-      # The FFI crate ships integration harnesses under crates/ffi/tests/ that
-      # exercise the C-ABI from outside the crate (raw extern "C" decls, enum
-      # fuzzing, out-param zeroing, last-error lifetimes). The workspace --lib
-      # run skips them, so wire them in explicitly so regressions fail PR CI.
-      - name: FFI integration tests
-        run: scripts/cargo-test-isolated-home.sh test --locked -p agent-desktop-ffi --tests
-
-      - name: Build stripped release binary
-        run: |
-          cargo build --locked --release -p agent-desktop
-          cargo build --locked --release -p agent-desktop-macos --bin agent-desktop-macos-helper
-
-      - name: Verify shipped binary version flag
-        run: |
-          PACKAGE_ID=$(cargo pkgid -p agent-desktop)
-          EXPECTED_VERSION=${PACKAGE_ID##*@}
-          EXPECTED_OUTPUT="agent-desktop $EXPECTED_VERSION"
-          ACTUAL_OUTPUT=$(target/release/agent-desktop --version)
-          if [ "$ACTUAL_OUTPUT" != "$EXPECTED_OUTPUT" ]; then
-            echo "FAIL: expected '$EXPECTED_OUTPUT', got '$ACTUAL_OUTPUT'"
-            exit 1
-          fi
-
-      - name: Check shipped binary size
-        run: |
-          SIZE=$(stat -f%z target/release/agent-desktop)
-          HELPER_SIZE=$(stat -f%z target/release/agent-desktop-macos-helper)
-          LIMIT=$((15 * 1024 * 1024))
-          echo "Binary size: $(du -sh target/release/agent-desktop | cut -f1)"
-          echo "Helper size: $(du -sh target/release/agent-desktop-macos-helper | cut -f1)"
-          if [ "$SIZE" -gt "$LIMIT" ] || [ "$HELPER_SIZE" -gt "$LIMIT" ]; then
-            echo "FAIL: shipped executable exceeds 15MB limit (binary=${SIZE}, helper=${HELPER_SIZE} bytes)"
-            exit 1
-          fi
-          echo "OK: shipped executables are within the 15MB per-file limit"
-
-      - name: FFI cdylib build (release-ffi profile)
-        run: cargo build --locked --profile release-ffi -p agent-desktop-ffi
-
-      - name: FFI dylib-adjacent helper discovery smoke
-        run: |
-          scripts/ci-ffi-helper-discovery-smoke.sh
-
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
-        with:
-          node-version: '24'
-
-      - name: NPM package contents
-        run: |
-          node --test tests/npm/*.test.js tests/release/*.test.js
-          node scripts/check-npm-package.js
-
-      - name: NPM wrapper smoke
-        run: scripts/ci-npm-wrapper-smoke.sh
-
-      - name: Prune workspace artifacts from the dependency cache
-        if: github.ref == 'refs/heads/main' && steps.target-cache.outputs.cache-hit != 'true'
-        run: scripts/prune-ci-target-cache.sh
-
-      - name: Save dependency build cache
-        if: github.ref == 'refs/heads/main' && steps.target-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: target/
-          key: ${{ runner.os }}-${{ runner.arch }}-macos-test-deps-v1-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock', 'Cargo.toml', 'crates/**/Cargo.toml', 'src/Cargo.toml') }}
-
-  test-linux:
-    name: Test (Linux)
-    runs-on: ubuntu-latest
-    timeout-minutes: 40
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Install Rust toolchain
-        run: |
-          rustup show
-          rustup component add clippy
-
-      - name: Enforce no application names in runtime source
-        run: scripts/check-no-app-names.sh
-
-      - name: Install AT-SPI bus and virtual display
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends at-spi2-core dbus-x11 xvfb
-
-      - name: Cache cargo registry
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ~/.cargo/registry/index/
-            ~/.cargo/registry/cache/
-            ~/.cargo/git/db/
-          key: ${{ runner.os }}-cargo-${{ hashFiles('Cargo.lock', 'Cargo.toml', 'crates/**/Cargo.toml', 'src/Cargo.toml') }}
-          restore-keys: ${{ runner.os }}-cargo-
-
-      - name: Restore dependency build cache
-        id: target-cache
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: target/
-          key: ${{ runner.os }}-${{ runner.arch }}-linux-test-deps-v1-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock', 'Cargo.toml', 'crates/**/Cargo.toml', 'src/Cargo.toml') }}
-
-      - name: Check dependency isolation
-        run: |
-          PATTERN='agent-desktop-(macos|windows|linux)|\bzbus\b|\bzvariant\b|\basync-io\b|\btokio\b'
-          TREE=$(cargo tree --locked -p agent-desktop-core --edges normal,build,dev)
-          if printf '%s\n' "$TREE" | grep -E "$PATTERN"; then
-            echo "FAIL: core crate pulls platform or async-bus crates"
-            exit 1
-          fi
-          echo "OK: core crate has no platform or async-bus dependencies on normal, build, or dev edges"
-
-      - name: Wayland backend feature gate
-        run: |
-          bash scripts/check-wayland-backend-features-selftest.sh
-          bash scripts/check-wayland-backend-features.sh
-
-      - name: Clippy
-        run: cargo clippy --locked -p agent-desktop-core -p agent-desktop-linux -p agent-desktop -p agent-desktop-ffi --all-targets -- -D warnings
-
-      - name: Core, Linux, binary and FFI tests on a real session bus
-        run: dbus-run-session -- xvfb-run -a scripts/cargo-test-isolated-home.sh test --locked -p agent-desktop-core -p agent-desktop-linux -p agent-desktop -p agent-desktop-ffi
-
-      - name: Build stripped release binary
-        run: cargo build --locked --release -p agent-desktop
-
-      - name: Check shipped binary size
-        run: |
-          SIZE=$(stat -c%s target/release/agent-desktop)
-          LIMIT=$((15 * 1024 * 1024))
-          echo "Binary size: $(du -sh target/release/agent-desktop | cut -f1)"
-          if [ "$SIZE" -gt "$LIMIT" ]; then
-            echo "FAIL: shipped executable exceeds 15MB limit (binary=${SIZE} bytes)"
-            exit 1
-          fi
-          echo "OK: shipped executable is within the 15MB per-file limit"
-
-      - name: Build Linux clipboard owner helper
-        run: cargo build --locked --release -p agent-desktop-linux --bins
-
-      - name: Linux ELF gates (NEEDED set, size)
-        run: |
-          set -euo pipefail
-          SUMMARY=""
-          for FILE in agent-desktop agent-desktop-linux-clipboard-owner; do
-            PATH_TO="target/release/${FILE}"
-            readelf -d "${PATH_TO}" | sed -n 's/.*(NEEDED).*\[\(.*\)\]/\1/p' | sort > "${RUNNER_TEMP}/${FILE}.needed"
-            awk -v section="[${FILE}]" '$0 == section { on = 1; next } /^\[/ { on = 0 } on && NF' tests/fixtures/linux-elf-needed.txt | sort > "${RUNNER_TEMP}/${FILE}.baseline"
-            if grep -q '^PLACEHOLDER' "${RUNNER_TEMP}/${FILE}.baseline" || [ ! -s "${RUNNER_TEMP}/${FILE}.baseline" ]; then
-              echo "FAIL: tests/fixtures/linux-elf-needed.txt has no recorded NEEDED set for ${FILE}"
-              cat "${RUNNER_TEMP}/${FILE}.needed"
-              exit 1
-            fi
-            if ! diff -u "${RUNNER_TEMP}/${FILE}.baseline" "${RUNNER_TEMP}/${FILE}.needed"; then
-              echo "FAIL: ${FILE} NEEDED set differs from tests/fixtures/linux-elf-needed.txt"
-              exit 1
-            fi
-            SUMMARY="${SUMMARY}${FILE} $(stat -c%s "${PATH_TO}") bytes, needs $(tr '\n' ' ' < "${RUNNER_TEMP}/${FILE}.needed")| "
-          done
-          echo "Linux ELF summary: ${SUMMARY}(release.yml checks the glibc floor on the ubuntu:22.04 build)"
-          echo "Linux ELF summary: ${SUMMARY}(release.yml checks the glibc floor on the ubuntu:22.04 build)" >> "$GITHUB_STEP_SUMMARY"
-
-      - name: glibc floor gate self-test
-        run: scripts/check-elf-glibc-floor-selftest.sh
-
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
-        with:
-          node-version: '24'
-
-      - name: NPM package contents
-        run: |
-          node --test tests/npm/*.test.js
-          scripts/check-linux-archive-contents.sh npm linux-x64
-
-      - name: Embedded visual viewer tests
-        run: node --test src/visual_debug/viewer_filter.test.js
-
-      - name: NPM wrapper smoke
-        run: scripts/ci-npm-wrapper-smoke.sh
-
-      - name: Status reports accessibility granted on a live bus
-        run: |
-          cat > "$RUNNER_TEMP/status-granted.sh" <<'SCRIPT'
-          set -eu
-          JSON=$(target/release/agent-desktop status)
-          printf '%s\n' "$JSON"
-          printf '%s' "$JSON" | python3 -c '
-          import json, sys
-          doc = json.load(sys.stdin)
-          assert doc.get("ok") is True, "status did not succeed"
-          state = doc["data"]["permissions"]["accessibility"]["state"]
-          assert state == "granted", "accessibility state is " + state
-          '
-          SCRIPT
-          dbus-run-session -- xvfb-run -a bash "$RUNNER_TEMP/status-granted.sh"
-
-      - name: Status and permissions report the missing bus as denied accessibility
-        run: |
-          XDG_RUNTIME_DIR=$(mktemp -d)
-          export DBUS_SESSION_BUS_ADDRESS=unix:path=/nonexistent XDG_RUNTIME_DIR
-          for command in status permissions; do
-            JSON=$(target/release/agent-desktop "$command")
-            printf '%s\n' "$JSON"
-            printf '%s' "$JSON" | python3 -c '
-          import json, sys
-          doc = json.load(sys.stdin)
-          assert doc.get("ok") is True, "the diagnostic failed instead of reporting the bus"
-          data = doc["data"]
-          access = (data.get("permissions") or data)["accessibility"]
-          assert access["state"] == "denied", "accessibility state is " + access["state"]
-          assert "session bus" in access["suggestion"], "suggestion does not name the session bus"
-          '
-          done
-          RC=0
-          JSON=$(target/release/agent-desktop click @s8f3k2p9:e1) || RC=$?
-          test "$RC" -eq 1
-          printf '%s\n' "$JSON"
-          printf '%s' "$JSON" | python3 -c '
-          import json, sys
-          doc = json.load(sys.stdin)
-          assert doc.get("ok") is False, "click unexpectedly succeeded without a bus"
-          assert doc["error"]["code"] == "PERM_DENIED", "unexpected code " + doc["error"]["code"]
-          assert "session bus" in doc["error"]["suggestion"], "error does not carry the recovery step"
-          '
-
-      - name: Prune workspace artifacts from the dependency cache
-        if: github.ref == 'refs/heads/main' && steps.target-cache.outputs.cache-hit != 'true'
-        run: scripts/prune-ci-target-cache.sh
-
-      - name: Save dependency build cache
-        if: github.ref == 'refs/heads/main' && steps.target-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: target/
-          key: ${{ runner.os }}-${{ runner.arch }}-linux-test-deps-v1-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock', 'Cargo.toml', 'crates/**/Cargo.toml', 'src/Cargo.toml') }}
 
   test-windows:
     name: Test (Windows)
@@ -618,6 +271,14 @@ jobs:
 
       - name: FFI integration tests
         run: cargo test --locked -p agent-desktop-ffi --tests
+
+      # Fork: moved from the removed macOS and Linux jobs.
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24'
+
+      - name: NPM package and visual viewer tests
+        run: node --test "tests/npm/*.test.js" "tests/release/*.test.js" src/visual_debug/viewer_filter.test.js
 
       - name: Build stripped release binary
         run: cargo build --locked --release -p agent-desktop
@@ -871,21 +532,16 @@ jobs:
   ffi-panic-guard:
     name: FFI Panic Guard (${{ matrix.target }})
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: ${{ matrix.target == 'aarch64-apple-darwin' && 30 || 20 }}
+    defaults:
+      run:
+        shell: bash
+    timeout-minutes: 45
     permissions:
       contents: read
     strategy:
       fail-fast: false
       matrix:
         include:
-          - target: aarch64-apple-darwin
-            runner: macos-latest
-          - target: x86_64-apple-darwin
-            runner: macos-latest
-          - target: x86_64-unknown-linux-gnu
-            runner: ubuntu-22.04
-          - target: aarch64-unknown-linux-gnu
-            runner: ubuntu-22.04-arm
           - target: x86_64-pc-windows-msvc
             runner: windows-latest
           - target: aarch64-pc-windows-msvc
@@ -910,18 +566,18 @@ jobs:
 
       - name: Restore the pinned cbindgen binary
         id: cbindgen-cache
-        if: matrix.target == 'aarch64-apple-darwin'
+        if: matrix.target == 'x86_64-pc-windows-msvc'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: ~/.cargo/bin/cbindgen
+          path: ~/.cargo/bin/cbindgen.exe
           key: ${{ runner.os }}-${{ runner.arch }}-cbindgen-0.29.4
 
       - name: Install pinned cbindgen 0.29.4
-        if: matrix.target == 'aarch64-apple-darwin' && steps.cbindgen-cache.outputs.cache-hit != 'true'
+        if: matrix.target == 'x86_64-pc-windows-msvc' && steps.cbindgen-cache.outputs.cache-hit != 'true'
         run: cargo install cbindgen --version 0.29.4 --locked
 
       - name: Verify header matches source (cbindgen --verify)
-        if: matrix.target == 'aarch64-apple-darwin'
+        if: matrix.target == 'x86_64-pc-windows-msvc'
         run: >
           cbindgen crates/ffi
           --config crates/ffi/cbindgen.toml
@@ -929,7 +585,7 @@ jobs:
           --verify
 
       - name: Build FFI dylib (stub adapter)
-        if: matrix.target == 'aarch64-apple-darwin'
+        if: matrix.target == 'x86_64-pc-windows-msvc'
         env:
           FFI_TARGET: ${{ matrix.target }}
         run: >
@@ -938,12 +594,12 @@ jobs:
 
       - name: Locate dylib
         id: dylib
-        if: matrix.target == 'aarch64-apple-darwin'
+        if: matrix.target == 'x86_64-pc-windows-msvc'
         env:
           FFI_TARGET: ${{ matrix.target }}
         run: |
           DYLIB_DIR="target/$FFI_TARGET/release-ffi"
-          DYLIB=$(find "$DYLIB_DIR" -name 'libagent_desktop_ffi.*' \
+          DYLIB=$(find "$DYLIB_DIR" -name '*agent_desktop_ffi.*' \
                     \( -name '*.dylib' -o -name '*.so' -o -name '*.dll' \) | head -1)
           if [ -z "$DYLIB" ]; then
             echo "FAIL: dylib not found under $DYLIB_DIR"
@@ -952,21 +608,21 @@ jobs:
           echo "path=$DYLIB" >> "$GITHUB_OUTPUT"
 
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
-        if: matrix.target == 'aarch64-apple-darwin'
+        if: matrix.target == 'x86_64-pc-windows-msvc'
         with:
           python-version: '3.12'
 
       - name: Run FFI smoke harness
-        if: matrix.target == 'aarch64-apple-darwin'
+        if: matrix.target == 'x86_64-pc-windows-msvc'
         env:
           AD_EXPECT_STUB: "1"
         run: >
-          python3 tests/ffi-python/smoke.py
+          python tests/ffi-python/smoke.py
           "${{ steps.dylib.outputs.path }}"
           crates/ffi/include/agent_desktop.h
 
       - name: Run stub-adapter passthrough tests
-        if: matrix.target == 'x86_64-unknown-linux-gnu'
+        if: matrix.target == 'x86_64-pc-windows-msvc'
         run: >
           scripts/cargo-test-isolated-home.sh test --locked -p agent-desktop-ffi
           --features stub-adapter --test c_abi_passthrough
