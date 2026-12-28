@@ -21,6 +21,9 @@
 2026-12-25 查核：已把上游 `v1.4.1` 併入，產品差異 64 檔；取捨與補上的 MCP 限制見 `docs/fork/DECISIONS.md` ADR-018。
 
 ## 近期：可以直接動手
+
+2026-12-28 本機未能隔離桌面，以下三項互動驗收暫緩。待有獨立測試畫面及新的操作時段後再做，見 [實機驗收紀錄](docs/fork/DECISIONS.md)。
+
 | 項目 | 為什麼 | 驗收方式 | 建議執行者 | 證據 |
 | --- | --- | --- | --- | --- |
 | Windows Start Menu live 測試在桌面互動下的穩定度 | `opening_the_start_menu_round_trips_into_the_snapshot` 依賴真實桌面 Win 鍵喚起 `StartMenuExperienceHost`，若遇視窗失焦或 DWM cloaking 會報 `WindowNotFound`（實測 5 次 4 過，單次約 21~40s），全量並行時易偶發失敗 | 改進測試等待/失焦防護機制或於桌面繁忙時有確定性重試，使該測試在有人操作的桌面或背景並行跑 10 次皆穩定通過 | Claude Sonnet | `crates/windows/src/system/shell/shell_surface_command_live_tests.rs:144`；[Windows lib 診斷](docs/fork/WINDOWS-LIB-TESTS.md) |

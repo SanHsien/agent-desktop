@@ -388,3 +388,9 @@
 - `release.yml`（只在上游 repo 執行）與 `release-dry-run.yml`（六平台建置演練）在 GitHub 上停用，檔案保留；可用 `gh workflow enable` 復原。
 - macOS、Linux 的產品程式碼照上游保留，本 fork 不驗證它們。
 - 追蹤紀錄只等鎖 50 毫秒，等不到就放棄那一筆，以免拖慢指令。CI 很忙時 `trace_on_session_writes_segment_without_explicit_trace_flag` 會因此失敗，測試改成最多試 20 次；產品行為不變。
+
+## 2026-12-28 Windows 實機驗收暫緩
+
+基底 `7035f969a`。前置檢查無法確認桌面已隔離，未啟動開始功能表、Windows 完整程式庫或 E2E 測試。沒有擷取畫面或操作剪貼簿。保留原有時限、例外清單和發版條件。
+
+下一次須在可獨占、沒有私人視窗的桌面，先確認能還原剪貼簿並不留截圖。依 [Windows 程式庫診斷](WINDOWS-LIB-TESTS.md) 與 [E2E 說明](../../tests/e2e-windows/README.md) 分開記錄結果。桌面租約只能協調使用租約的工具，無法證明畫面適合擷取。
