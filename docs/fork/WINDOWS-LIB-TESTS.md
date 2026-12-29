@@ -211,3 +211,5 @@ ROADMAP 該列點名的每一筆（剪貼簿兩筆、截圖四筆、殼層 UIA �
 [`f8b3411de` 的隔離執行](https://github.com/SanHsien/agent-desktop/actions/runs/52557736347) 已完成 10 次開始功能表往返，沒有跳過或失敗。低優先權單核心負載下，launch 與 cursor overlay render 群組分別為 1.300 秒和 1.257 秒，皆正常結束。E2E 合約自測回傳 0，刻意失敗的自測回傳 1。沒有調高產品逾時。
 
 維護者可在 GitHub Actions 選 `Windows hosted stability smoke`，勾選 `repeat_library`。先用預設平行度連跑 3 次未篩選的 Windows 程式庫，再以同一個背景工作覆蓋 10 次開始功能表往返。每輪保留實際通過與忽略數，背景工作必須存活並有 CPU 用量。兩階段分別對應原路線圖的安靜桌面與背景並行條件，無法替代維護者機器上的 U6。只看計畫可執行 `powershell.exe -NoProfile -File scripts\run-windows-hosted-stability.ps1 -DryRun -RepeatLibrary`。
+
+[2026-12-30 的驗收紀錄](https://github.com/SanHsien/agent-desktop/actions/runs/52635483840) 對應 `2634c5c60`。隔離 Windows runner 用預設平行度連跑三次 `agent-desktop-windows --lib`，每次 1,543 項通過，零失敗、零忽略、零過濾。接著單核心低優先權工作在背景持續執行，累計使用 CPU 6 秒。開始功能表 10 次往返皆通過，零略過。連同前次兩組負載測試，已符合原路線圖的穩定性驗收條件。此結果未涵蓋維護者日常桌面與 U6。
