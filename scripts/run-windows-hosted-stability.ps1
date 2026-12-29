@@ -16,7 +16,8 @@
 #>
 [CmdletBinding()]
 param(
-    [switch]$DryRun
+    [switch]$DryRun,
+    [switch]$RepeatLibrary
 )
 
 Set-StrictMode -Version 2.0
@@ -197,9 +198,40 @@ function Invoke-StartMenuAttempts {
     Write-RunLog 'START_MENU_SUMMARY attempts=10 passed=10 failed=0 skipped=0'
 }
 
+function Invoke-LibraryRepeats {
+    # Use the platform's default parallelism without a filter or background load.
+    for ($round = 1; $round -le 3; $round++) {
+        $run = Invoke-BoundedChecked `
+            -Label "quiet-library-$round-of-3" `
+            -FilePath $script:CargoPath `
+            -ArgumentList @('test', '--locked', '-p', 'agent-desktop-windows', '--lib') `
+            -TimeoutSeconds 240
+        $summary = [regex]::Match($run.Text, 'test result:\s+ok\.\s+([1-9]\d*) passed;\s+0 failed;\s+(\d+) ignored;\s+\d+ measured;\s+0 filtered out')
+        if (-not $summary.Success) {
+            throw "Round $round did not report an unfiltered Windows library result"
+        }
+        Write-RunLog "QUIET_LIBRARY round=$round passed=$($summary.Groups[1].Value) ignored=$($summary.Groups[2].Value)"
+    }
+    $pressure = $null
+    try {
+        $pressure = Start-CpuPressure
+        Invoke-StartMenuAttempts
+        if ($pressure.Worker.HasExited -or $pressure.Worker.TotalProcessorTime.TotalMilliseconds -le 0) {
+            throw 'Background load was not measured through the end of the Start Menu attempts'
+        }
+        Write-RunLog "START_MENU_LOAD cpu_ms=$($pressure.Worker.TotalProcessorTime.TotalMilliseconds)"
+    } finally {
+        Stop-CpuPressure -Pressure $pressure
+    }
+}
+
 if ($DryRun) {
     Write-Host 'DRY_RUN: no desktop, process, cargo, or CPU-pressure action will run.'
     Write-Host "DRY_RUN: Start Menu test x10 = cargo test --locked -p agent-desktop-windows --lib $script:StartMenuTest -- --exact --nocapture --test-threads=1"
+    if ($RepeatLibrary) {
+        Write-Host 'DRY_RUN: three quiet, parallel, unfiltered Windows library passes, then Start Menu attempts under background load'
+        exit 0
+    }
     Write-Host 'DRY_RUN: library pressure groups = system::launch:: and system::cursor_overlay::render'
     Write-Host 'DRY_RUN: hosted E2E self-tests = contract self-test and seeded-failure exit contract'
     exit 0
@@ -226,6 +258,12 @@ try {
         -ArgumentList @('test', '--locked', '-p', 'agent-desktop-windows', '--lib', '--no-run') `
         -TimeoutSeconds 480 | Out-Null
 
+
+    if ($RepeatLibrary) {
+        Invoke-LibraryRepeats
+        Write-RunLog 'FINAL status=PASS quiet_rounds=3 loaded_start_menu=10'
+        exit 0
+    }
 
     Invoke-UnderCpuPressure `
         -Label 'library pressure launch group' `

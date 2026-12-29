@@ -205,3 +205,9 @@ ROADMAP 該列點名的每一筆（剪貼簿兩筆、截圖四筆、殼層 UIA �
 2026-12-29 整合覆核 `88d13b85e`。壓力組先跑，避免開始功能表不可用時遺失其他實測。拒絕零筆測試與非預期的錯誤退出，停止負載時僅驗證原工作物件，不對重用的 PID 發送終止。已驗證 DryRun、本機拒跑及預期失敗訊號。
 
 2026-12-29 `1ae7f49545` 的 [GitHub 實測](https://github.com/SanHsien/agent-desktop/actions/runs/52555384655) 完成 launch 群組後，依 PID 檢查清理結果時失敗。改用啟動時保留的 Process 物件及有上限的 WaitForExit，避免已退出程序仍可查到 PID 時誤報。同步修正 ROADMAP 執行者欄，26 項維護測試通過。開始功能表 10 次與其餘受壓群組仍待重測。
+
+### 2026-12-30 背景負載與完整程式庫分開驗收
+
+[`f8b3411de` 的隔離執行](https://github.com/SanHsien/agent-desktop/actions/runs/52557736347) 已完成 10 次開始功能表往返，沒有跳過或失敗。低優先權單核心負載下，launch 與 cursor overlay render 群組分別為 1.300 秒和 1.257 秒，皆正常結束。E2E 合約自測回傳 0，刻意失敗的自測回傳 1。沒有調高產品逾時。
+
+維護者可在 GitHub Actions 選 `Windows hosted stability smoke`，勾選 `repeat_library`。先用預設平行度連跑 3 次未篩選的 Windows 程式庫，再以同一個背景工作覆蓋 10 次開始功能表往返。每輪保留實際通過與忽略數，背景工作必須存活並有 CPU 用量。兩階段分別對應原路線圖的安靜桌面與背景並行條件，無法替代維護者機器上的 U6。只看計畫可執行 `powershell.exe -NoProfile -File scripts\run-windows-hosted-stability.ps1 -DryRun -RepeatLibrary`。

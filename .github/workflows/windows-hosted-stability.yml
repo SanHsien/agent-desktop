@@ -2,6 +2,11 @@ name: Windows hosted stability smoke
 
 on:
   workflow_dispatch:
+    inputs:
+      repeat_library:
+        description: Run three quiet library rounds and ten Start Menu attempts under load
+        type: boolean
+        default: false
 
 concurrency:
   group: windows-hosted-stability-${{ github.ref }}
@@ -47,4 +52,10 @@ jobs:
 
       - name: Run bounded hosted verification
         shell: pwsh
-        run: powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\run-windows-hosted-stability.ps1
+        env:
+          REPEAT_LIBRARY: ${{ inputs.repeat_library }}
+        run: |
+          $options = @()
+          if ($env:REPEAT_LIBRARY -eq 'true') { $options += '-RepeatLibrary' }
+          powershell.exe -NoProfile -File .\scripts\run-windows-hosted-stability.ps1 @options
+          exit $LASTEXITCODE
