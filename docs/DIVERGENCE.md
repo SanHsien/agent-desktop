@@ -43,6 +43,7 @@ Git 產品差異清單 + 表格
 | `crates/core/src/system/windows_path.rs` | CLI 檔案與 launch 共用路徑判斷；NT 與延伸前綴只接受絕對磁碟路徑 | 上游提供等效路徑限制 |
 | `crates/core/src/system/windows_path_tests.rs` | 拒絕 NT UNC、GLOBALROOT、裝置與相對磁碟路徑，保留本機路徑 | 上游提供等效路徑測試 |
 | `crates/ffi/tests/common/mod.rs` | Windows FFI 隔離目錄移除繼承 ACL，授權 SYSTEM、Administrators 與 Owner Rights | 上游 fixture 能在 Windows 原生環境建立被私有檔案檢查接受的隔離目錄 |
+| `crates/linux/Cargo.toml` | zbus 由 5.19.0 升到 5.19.1，修掉會斷開 D-Bus 的漏洞（ADR-019） | 上游改釘 5.19.1 以上 |
 | `crates/windows/src/input/clipboard/clipboard_bytes.rs` | UTF-16 解碼改用固定大小 `as_chunks`，對齊 clippy 要求 | 上游解碼保留尾端不完整位元組的行為，且 clippy 與剪貼簿測試通過 |
 | `crates/windows/src/input/clipboard/clipboard_files_tests.rs` | HDROP 測試的 UTF-16 解碼同步改用 `as_chunks` | 上游測試具有相同對齊與 round-trip 覆蓋，clippy 通過 |
 | `crates/windows/src/system/capture/capture_envelope_parity_tests.rs` | scaled display 截圖測試的 deadline 由 10 s 改為 60 s（健康路徑不變，僅斷言 scale 與 owner 對應） | 上游測試在同類 Windows 負載下以原預算穩定通過 |
