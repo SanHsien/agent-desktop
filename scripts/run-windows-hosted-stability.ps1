@@ -104,7 +104,7 @@ function Start-CpuPressure {
             $worker.PriorityClass = [System.Diagnostics.ProcessPriorityClass]::BelowNormal
             $worker.ProcessorAffinity = [IntPtr]1
             Write-RunLog "CPU_PRESSURE start pid=$($handle.ProcessId) priority=BelowNormal affinity=0x1 worker=$workerPath"
-            return [pscustomobject]@{ Handle = $handle; WorkerPath = $workerPath; ProcessId = $handle.ProcessId }
+            return [pscustomobject]@{ Handle = $handle; Worker = $worker; WorkerPath = $workerPath; ProcessId = $handle.ProcessId }
         } catch {
             Stop-BoundedProcess -Handle $handle
             throw "CPU pressure worker could not be constrained to one below-normal core: $($_.Exception.Message)"
@@ -120,13 +120,12 @@ function Stop-CpuPressure {
     if ($null -eq $Pressure) { return }
     try {
         Stop-BoundedProcess -Handle $Pressure.Handle
-        Wait-Process -Id $Pressure.ProcessId -Timeout 5 -ErrorAction SilentlyContinue
-        $left = Get-Process -Id $Pressure.ProcessId -ErrorAction SilentlyContinue
-        if ($left -and $left.StartTime -eq $Pressure.Handle.StartTime) {
+        if (-not $Pressure.Worker.WaitForExit(5000)) {
             throw 'CPU pressure worker did not stop with the bounded job'
         }
         Write-RunLog "CPU_PRESSURE stop pid=$($Pressure.ProcessId)"
     } finally {
+        $Pressure.Worker.Dispose()
         Remove-Item -LiteralPath $Pressure.WorkerPath -Force -ErrorAction SilentlyContinue
     }
 }
