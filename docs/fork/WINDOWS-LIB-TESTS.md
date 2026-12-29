@@ -201,3 +201,5 @@ ROADMAP 該列點名的每一筆（剪貼簿兩筆、截圖四筆、殼層 UIA �
   - 不呼叫 U6、`run-windows-e2e-ci.ps1` 或完整 live fixture；不保存／上傳截圖、剪貼簿或其他 artifact。`-DryRun` 可在本機只列出計畫，不碰桌面。
 
 截至本紀錄，這是可執行的驗證入口，**不是遠端結果**；維護者仍需手動觸發 workflow，並把 `START_MENU_SUMMARY` 與各 pressure row 的 exit code 視為本次證據。若 hosted shell 拒絕 Start Menu，結果應標為「未測量」，不能補算 owner-machine E2E。完整 Windows live E2E／U6 仍是 4.3 的 owner-machine gap。
+
+2026-12-29 整合覆核 `88d13b85e`。壓力組先跑，避免開始功能表不可用時遺失其他實測。拒絕零筆測試與非預期的錯誤退出，停止負載時僅驗證原工作物件，不對重用的 PID 發送終止。已驗證 DryRun、本機拒跑及預期失敗訊號。

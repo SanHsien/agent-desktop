@@ -120,10 +120,10 @@ function Stop-CpuPressure {
     if ($null -eq $Pressure) { return }
     try {
         Stop-BoundedProcess -Handle $Pressure.Handle
+        Wait-Process -Id $Pressure.ProcessId -Timeout 5 -ErrorAction SilentlyContinue
         $left = Get-Process -Id $Pressure.ProcessId -ErrorAction SilentlyContinue
-        if ($left) {
-            Stop-Process -Id $Pressure.ProcessId -Force -ErrorAction SilentlyContinue
-            Wait-Process -Id $Pressure.ProcessId -Timeout 5 -ErrorAction SilentlyContinue
+        if ($left -and $left.StartTime -eq $Pressure.Handle.StartTime) {
+            throw 'CPU pressure worker did not stop with the bounded job'
         }
         Write-RunLog "CPU_PRESSURE stop pid=$($Pressure.ProcessId)"
     } finally {
@@ -142,12 +142,19 @@ function Invoke-UnderCpuPressure {
     $pressure = $null
     try {
         $pressure = Start-CpuPressure
-        return Invoke-BoundedChecked `
+        $outcome = Invoke-BoundedChecked `
             -Label $Label `
             -FilePath $FilePath `
             -ArgumentList $ArgumentList `
             -TimeoutSeconds $TimeoutSeconds `
             -ExpectedExitCode $ExpectedExitCode
+        if ($FilePath -eq $script:CargoPath -and
+            $outcome.Text -notmatch 'test result:\s+ok\.\s+[1-9]\d* passed;\s+0 failed') {
+            throw "$Label did not report any passing tests"
+        }
+        if ($ExpectedExitCode -eq 1 -and $outcome.Text -notmatch 'seeded-failure|SelfTestSeedFailure') {
+            throw "$Label did not exercise the seeded failure"
+        }
     } finally {
         Stop-CpuPressure -Pressure $pressure
     }
@@ -220,7 +227,6 @@ try {
         -ArgumentList @('test', '--locked', '-p', 'agent-desktop-windows', '--lib', '--no-run') `
         -TimeoutSeconds 480 | Out-Null
 
-    Invoke-StartMenuAttempts
 
     Invoke-UnderCpuPressure `
         -Label 'library pressure launch group' `
@@ -248,6 +254,7 @@ try {
         -TimeoutSeconds 60 `
         -ExpectedExitCode 1 | Out-Null
 
+    Invoke-StartMenuAttempts
     Write-RunLog "FINAL status=PASS log=$script:LogPath"
     Write-Host "PASS: hosted stability smoke completed; brief log kept at $script:LogPath"
     exit 0
