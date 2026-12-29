@@ -1,0 +1,50 @@
+name: Windows hosted stability smoke
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: windows-hosted-stability-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  hosted-stability:
+    name: Windows hosted stability (10 Start Menu attempts)
+    runs-on: windows-latest
+    timeout-minutes: 35
+    permissions:
+      contents: read
+    env:
+      CARGO_TERM_COLOR: always
+      RUST_BACKTRACE: 1
+      CARGO_INCREMENTAL: 0
+      AGENT_DESKTOP_LIVE_WPF: '1'
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Show pinned toolchain
+        shell: pwsh
+        run: rustup show
+
+      - name: Isolate state and build output under the disposable runner
+        shell: pwsh
+        run: |
+          $cargoHome = if ($env:CARGO_HOME) { $env:CARGO_HOME } else { Join-Path $env:USERPROFILE '.cargo' }
+          $rustupHome = if ($env:RUSTUP_HOME) { $env:RUSTUP_HOME } else { Join-Path $env:USERPROFILE '.rustup' }
+          $testHome = Join-Path $env:RUNNER_TEMP ('agent-desktop-hosted-smoke-home-' + [guid]::NewGuid().ToString('N'))
+          $targetDir = Join-Path $env:RUNNER_TEMP 'agent-desktop-hosted-smoke-target'
+          New-Item -ItemType Directory -Path $testHome | Out-Null
+          Add-Content -Path $env:GITHUB_ENV -Value "ORIGINAL_USERPROFILE=$env:USERPROFILE"
+          Add-Content -Path $env:GITHUB_ENV -Value "CARGO_HOME=$cargoHome"
+          Add-Content -Path $env:GITHUB_ENV -Value "RUSTUP_HOME=$rustupHome"
+          Add-Content -Path $env:GITHUB_ENV -Value "CARGO_TARGET_DIR=$targetDir"
+          Add-Content -Path $env:GITHUB_ENV -Value "HOME=$testHome"
+          Add-Content -Path $env:GITHUB_ENV -Value "USERPROFILE=$testHome"
+          Add-Content -Path $env:GITHUB_ENV -Value "AGENT_DESKTOP_HOME=$testHome\.agent-desktop"
+
+      - name: Run bounded hosted verification
+        shell: pwsh
+        run: powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\run-windows-hosted-stability.ps1

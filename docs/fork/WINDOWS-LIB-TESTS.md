@@ -187,3 +187,17 @@ ROADMAP 該列點名的每一筆（剪貼簿兩筆、截圖四筆、殼層 UIA �
 | 期限放寬為 60 s（暫時，已還原） | 2 | 2 輪皆 1 筆紅（248 s、226 s）；已讀到訊息的一輪為 `UI Automation could not read the UIA desktop root's children`、`COM HRESULT 0x80131505 (UIA_E_TIMEOUT)`，不含 `elapsed_ms` |
 
 結論：期限被放寬後失敗沒有消失，改由 UIA 自己的逾時（`UIA_E_TIMEOUT`，來源 `shell_surface_immersive.rs` 的根走訪）回報，所以 10 s 並不是唯一瓶頸，放寬測試期限不足以解決，沒有提交。樣本小（改動後只有 2 輪，另 1 輪的失敗訊息未保存），負載也未必與改動前等同（改動後每輪較慢）；結論是「放寬無效」而非「放寬使情況更糟」。測試端無法再往下調整，屬產品端；見 ROADMAP 該列。
+
+## 2026-12-29：hosted runner 的 bounded smoke（item group 4）
+
+`tests/e2e-windows/README.md` 的限制已核對：U6 harness-core self-tests 需要真實桌面租約，完整 `Run-E2E.ps1` 也會取得桌面租約，因此 **不能把 GitHub-hosted Windows runner 當成 U6 或維護者桌面**。本次不改產品 runtime、不放寬任何測試 timeout，也不執行本機桌面驗收。
+
+新增兩個只在 GitHub-hosted `windows-latest` 以 `workflow_dispatch` 執行的檔案：
+
+- `.github/workflows/windows-hosted-stability.yml`：無 `push`／`pull_request` 觸發、35 分鐘 job 上限、只讀 `contents` 權限、不上傳 artifact。
+- `scripts/run-windows-hosted-stability.ps1`：
+  - 先建置 Windows library test binary，再對 `opening_the_start_menu_round_trips_into_the_snapshot` 做 10 次獨立、單執行緒 round-trip。測試輸出中的 `skip start-menu round trip`、非零 exit 或 timeout 都是未通過；skip 不會被算成成功。
+  - CPU pressure 只啟動一個不配置成長的 BelowNormal worker，固定到 `0x1` 單核心；壓力下跑 `system::launch::`、`system::cursor_overlay::render` 兩個 library 群組，以及 hosted 可跑的 E2E contract gate、seeded-failure exit contract。每個子程序由既有 job-object helper 與外層 deadline 約束，短 log 只寫入 `RUNNER_TEMP`。既有 U7 直接 self-test 在本機 deterministic smoke 中未通過且留下破壞性 restore 行為，因此不納入新 workflow，避免把已知失敗變成 gate；這不影響 U6／owner-machine gap 的判定。
+  - 不呼叫 U6、`run-windows-e2e-ci.ps1` 或完整 live fixture；不保存／上傳截圖、剪貼簿或其他 artifact。`-DryRun` 可在本機只列出計畫，不碰桌面。
+
+截至本紀錄，這是可執行的驗證入口，**不是遠端結果**；維護者仍需手動觸發 workflow，並把 `START_MENU_SUMMARY` 與各 pressure row 的 exit code 視為本次證據。若 hosted shell 拒絕 Start Menu，結果應標為「未測量」，不能補算 owner-machine E2E。完整 Windows live E2E／U6 仍是 4.3 的 owner-machine gap。
