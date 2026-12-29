@@ -398,6 +398,6 @@
 ## ADR-019: zbus 升到 5.19.1（2026-12-30）
 
 - **脈絡**：`Supply Chain` 因 zbus 5.19.0 的新公告失敗：帶未知標頭的訊息會讓程式與 D-Bus 斷線。修正版是 5.19.1 或 6.9.0 以上。
-- **決策**：`crates/linux/Cargo.toml` 兩處與 `Cargo.lock` 改用 5.19.1。上游 `main`（`433a9ca36`）還釘在 5.19.0，所以這是本 fork 的例外，不照 ADR-013 等上游。不升 6.x：6.9.0、6.10.0 都沒有 Linux 後端用到的 blocking API。
+- **決策**：`crates/linux/Cargo.toml` 兩處與 `Cargo.lock` 改用 5.19.1。上游 `main`（`433a9ca36`）還釘在 5.19.0，所以這是本 fork 的例外，不照 ADR-013 等上游。不升 6.x：6.9.0 到 6.11.0 都沒有 Linux 後端用到的 blocking API。
 - **影響**：只影響 Linux 後端，維護者用的 Windows 版不含 zbus。這台電腦沒有 `cargo`，鎖檔依 crates.io 索引的校驗碼手動更新，由 CI 的 `cargo check --locked` 與 `cargo deny` 驗證。
 - **重新考慮條件**：上游改釘 5.19.1 以上時，同步改用上游版本。
