@@ -401,3 +401,7 @@
 - **決策**：`crates/linux/Cargo.toml` 兩處與 `Cargo.lock` 改用 5.19.1。上游 `main`（`433a9ca36`）還釘在 5.19.0，所以這是本 fork 的例外，不照 ADR-013 等上游。不升 6.x：6.9.0 到 6.11.0 都沒有 Linux 後端用到的 blocking API。
 - **影響**：只影響 Linux 後端，維護者用的 Windows 版不含 zbus。這台電腦沒有 `cargo`，鎖檔依 crates.io 索引的校驗碼手動更新，由 CI 的 `cargo check --locked` 與 `cargo deny` 驗證。
 - **重新考慮條件**：上游改釘 5.19.1 以上時，同步改用上游版本。
+
+## 2026-12-31：文件站的 minimatch 升到 11.0.25
+
+沿用 ADR-017 的做法，`apps/docs/pnpm-workspace.yaml` 的覆寫由 11.0.10 改為 11.0.25，修 Dependabot #19（GHSA-p9q2-3w37-w9wr，中）。以 pnpm 11.1.3 重產鎖檔，乾淨安裝與 Next.js 建置通過。只影響文件網站，不影響 `agent-desktop` 執行檔。移除條件同 ADR-016。
