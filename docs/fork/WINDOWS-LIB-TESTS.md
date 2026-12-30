@@ -213,3 +213,7 @@ ROADMAP 該列點名的每一筆（剪貼簿兩筆、截圖四筆、殼層 UIA �
 維護者可在 GitHub Actions 選 `Windows hosted stability smoke`，勾選 `repeat_library`。先用預設平行度連跑 3 次未篩選的 Windows 程式庫，再以同一個背景工作覆蓋 10 次開始功能表往返。每輪保留實際通過與忽略數，背景工作必須存活並有 CPU 用量。兩階段分別對應原路線圖的安靜桌面與背景並行條件，無法替代維護者機器上的 U6。只看計畫可執行 `powershell.exe -NoProfile -File scripts\run-windows-hosted-stability.ps1 -DryRun -RepeatLibrary`。
 
 [2026-12-30 的驗收紀錄](https://github.com/SanHsien/agent-desktop/actions/runs/52635483840) 對應 `2634c5c60`。隔離 Windows runner 用預設平行度連跑三次 `agent-desktop-windows --lib`，每次 1,543 項通過，零失敗、零忽略、零過濾。接著單核心低優先權工作在背景持續執行，累計使用 CPU 6 秒。開始功能表 10 次往返皆通過，零略過。連同前次兩組負載測試，已符合原路線圖的穩定性驗收條件。此結果未涵蓋維護者日常桌面與 U6。
+
+### 共用稽核與 Windows 驗收範圍
+
+2026-12-30，`2634c5c60` 的 [Audit](https://github.com/SanHsien/agent-desktop/actions/runs/52635479218/job/162884059476) 失敗，要求 Linux 後端的 `zbus` 升至 5.19.2、`zvariant` 升至 5.15.2。維護者指定本輪只處理 Windows，這兩項保留原狀。未更動依賴、鎖檔、稽核工作流程或例外清單。文件提交不會重新執行這項稽核，判讀時請分開看 Windows 測試與共用稽核。

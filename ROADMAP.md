@@ -24,6 +24,8 @@
 
 2026-12-30 開始功能表在背景負載下 10 次皆通過，兩組時限測試及三輪完整程式庫測試也已通過，詳見 [Windows 測試紀錄](docs/fork/WINDOWS-LIB-TESTS.md)。維護者機器的 U6 仍需獨立測試畫面與新的操作時段。
 
+2026-12-30 維護者決定本輪略過 Linux 專用依賴。共用稽核仍失敗，詳見 [Windows 覆核紀錄](docs/fork/WINDOWS-LIB-TESTS.md#共用稽核與-windows-驗收範圍)。
+
 | 項目 | 為什麼 | 驗收方式 | 建議執行者 | 證據 |
 | --- | --- | --- | --- | --- |
 | 在維護者本機真機跑一次 Windows live E2E 並留下結果 | hosted smoke 只驗 library surface 與無桌面 harness self-tests，**不能替代**完整 U6／fixture live E2E；`tests/e2e-windows/README.md` 明說 U6 自我測試「cannot run on a hosted runner」。Windows 加固（桌面隔離、剪貼簿競態）的實機效果只有人跑過才算數；這一列完成前不發新的 fork release | 維護者在隔離 Windows 桌面執行 `powershell -NoProfile -File scripts\run-windows-e2e-ci.ps1`（它會先建置、執行 U6，再跑 `Run-E2E.ps1`）；結果摘要記進 `docs/fork/DECISIONS.md`。hosted smoke 的綠燈不計入本列 | 維護者 | `tests/e2e-windows/README.md`；`scripts/run-windows-e2e-ci.ps1`；`.github/workflows/windows-hosted-stability.yml` |
