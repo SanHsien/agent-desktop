@@ -405,3 +405,9 @@
 ## 2026-12-31：文件站的 minimatch 升到 11.0.25
 
 沿用 ADR-017 的做法，`apps/docs/pnpm-workspace.yaml` 的覆寫由 11.0.10 改為 11.0.25，修 Dependabot #19（GHSA-p9q2-3w37-w9wr，中）。以 pnpm 11.1.3 重產鎖檔，乾淨安裝與 Next.js 建置通過。只影響文件網站，不影響 `agent-desktop` 執行檔。移除條件同 ADR-016。
+
+## 2027-01-01 文件站的 glob 和 YAML 依賴
+
+- Dependabot [#20](https://github.com/SanHsien/agent-desktop/security/dependabot/20)、[#21](https://github.com/SanHsien/agent-desktop/security/dependabot/21) 指向 `@vercel/geistdocs` 使用的 `glob`。維持原覆寫範圍，升到 15.0.14，配套使用 `minimatch` 11.0.26。`fumadocs-mdx` 已接受 `js-yaml` 4.3.3，只更新鎖檔。保留 48 小時版本冷卻期。
+- 在 Windows 以 pnpm 11.1.3 乾淨安裝，從兩個實際使用套件載入依賴。`glob` 搜到 44 個 MDX 檔，YAML 解析通過。`fumadocs-mdx`、`pnpm run typecheck`、`pnpm exec next build` 通過，184 個靜態頁面產生完成。未同步外部搜尋索引或發布網站。
+- `pnpm audit` 從 7 筆降到 2 筆，剩餘 `esbuild` 和 `katex` 均為低風險。依 ADR-016，待上層套件接受修補版本再更新。上游移除覆寫的條件見[分歧清單](../DIVERGENCE.md)。桌面執行檔和 Linux 依賴均未變更。

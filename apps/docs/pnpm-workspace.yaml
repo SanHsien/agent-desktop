@@ -3,8 +3,8 @@ allowBuilds:
   esbuild: false
 overrides:
   zod: 4.6.7
-  "@vercel/geistdocs>glob": 14.0.7
-  minimatch: 11.0.25
+  "@vercel/geistdocs>glob": 15.0.14
+  minimatch: 11.0.26
   cross-spawn: 7.1.2
   dompurify: 3.5.1
   parse5: 8.1.1

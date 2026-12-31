@@ -31,8 +31,8 @@ Git 產品差異清單 + 表格
 | `apps/docs/content/docs/commands/app-window.mdx` | launch 的 `APP` 與 `--cwd` 說明加上：Windows 拒絕網路與裝置路徑、`--cwd` 只傳可信目錄（它決定新程序先載入哪份 DLL）、MCP 用戶端不能設 `cwd`，見 ADR-011 | 上游文件涵蓋同樣的警示，或本 fork 取回上游版本 |
 | `apps/docs/content/docs/guides/mcp.mdx` | Security 段改寫：MCP 用戶端等同使用者而非沙盒，列出 `--allow-launch`、`--allow-batch`、`--allow-file-write`、`--allow-cdp` 與永遠生效的限制（`force` 不提供、檔案路徑限制在 session 輸出目錄），見 ADR-011 | 上游 MCP 伺服器自帶等效預設關閉的限制與文件，或本 fork 取回上游版本 |
 | `apps/docs/package.json` | `next` 16.4.3 升到 16.4.5（Dependabot #1），修 Next.js `use cache` 跨租戶資訊外洩與快取汙染等安全公告（GHSA-mfr8-8qww-v76h、GHSA-vc7v-qv4w-wrv8、GHSA-vvgp-ww4w-46vf） | 上游 `apps/docs` 的 `next` >= 16.4.5 |
-| `apps/docs/pnpm-lock.yaml` | minimatch 10.2.6 升到 11.0.5、`@vercel/geistdocs` 底下的 glob 11.1.0 升到 14.0.4，以修 Dependabot 告警 #5（minimatch < 11.0.1 受影響），見 ADR-010；另隨 `apps/docs/package.json` 把 `next` 解到 16.4.5 | 上游 `apps/docs` 的 lockfile 已解到 minimatch >= 11.0.1 與 `next` >= 16.4.5，且 glob 版本宣告 minimatch ^11 |
-| `apps/docs/pnpm-workspace.yaml` | `overrides` 加 `@vercel/geistdocs>glob: 14.0.4` 與 `minimatch: 11.0.5`（兩者必須一起，只升 minimatch 會讓 glob 11 的萬用字元靜默回空），見 ADR-010 | `@vercel/geistdocs` 自行依賴 glob >= 14 且 `@ts-morph/common` 宣告 minimatch >= 11.0.1，兩條 override 可刪 |
+| `apps/docs/pnpm-lock.yaml` | `glob` 15.0.14、`minimatch` 11.0.26、`js-yaml` 4.3.3，保留 `next` 16.4.5。見 ADR-010、ADR-016 與 2027-01-01 覆核 | 上游鎖檔原生接受修補版本，且文件搜尋和建置都通過 |
+| `apps/docs/pnpm-workspace.yaml` | `@vercel/geistdocs` 使用 `glob` 15.0.14，搭配 `minimatch` 11.0.26。舊版 `glob` 配新版 `minimatch` 可能讓萬用字元搜尋回傳空集合，見 ADR-010 | 上層依賴原生接受修補版本且 `**/*.mdx` 可找到全部文件時，移除對應覆寫 |
 | `crates/core/src/context/context_tests.rs` | `trace_on_session_writes_segment_without_explicit_trace_flag` 最多試 20 次；紀錄只等鎖 50 毫秒，CI 忙時單次會放棄 | 上游同名測試不再依賴單次搶到鎖 |
 | `crates/core/src/lib.rs` | 匯出共用的 Windows 網路與裝置路徑判斷 | 上游提供等效共用判斷 |
 | `crates/core/src/ref_action/presentation_shared_cursor_tests.rs` | `a_command_in_another_session_travels_without_waiting` 改為由本執行緒持有另一工作階段游標鎖、不再以 400 ms 牆鐘門檻判定；完成即證明未等待該鎖 | 上游同名測試採用等效的確定性斷言，且 Windows core 測試通過 |
