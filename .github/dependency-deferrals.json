@@ -6,8 +6,8 @@
       "reason": "Exact pin =0.3.33 in crates/linux/Cargo.toml, a manifest this fork keeps identical to upstream. Re-checked 2026-11-21: upstream/main e8934a5e still pins =0.3.33 (git grep futures-util upstream/main -- crates/linux/Cargo.toml) and crates.io latest is still 0.3.34 (published 2026-08-11). No deny.toml or changelog reason is recorded; the only ground is ownership, and the Linux crate does not compile on the Windows host that gates this fork (docs/fork/DECISIONS.md, ADR-006 point 3 and ADR-013)."
     },
     "zbus": {
-      "deferredLatest": "6.11.0",
-      "reason": "crates/linux pins zbus =5.19.3 (security patch, ADR-019, ADR-020); upstream/main 433a9ca36 still pins =5.19.0. deny.toml records why it stays on 5.x: 5.19 is the newest release with the blocking API the Linux adapter uses. Checked 2026-11-21 against crates.io metadata: 5.19.0 (2026-08-09) is the newest 5.x and lists a `blocking-api` feature; 6.5.0 (2026-11-20) lists none, and crates/linux/src has 27 `zbus::blocking` uses. The zbus 6 changelog itself was not read. The three RUSTSEC-2026-0370..0372 ignores go away when upstream moves the adapter to zbus 6 (docs/fork/DECISIONS.md, ADR-013). Checked 2026-12-30: 6.9.0 through 6.11.0 list no blocking-api feature either."
+      "deferredLatest": "6.12.0",
+      "reason": "crates/linux pins zbus =5.19.3 (security patch, ADR-019, ADR-020); upstream/main 433a9ca36 still pins =5.19.0. deny.toml records why it stays on 5.x: 5.19 is the newest release with the blocking API the Linux adapter uses. Checked 2026-11-21 against crates.io metadata: 5.19.0 (2026-08-09) is the newest 5.x and lists a `blocking-api` feature; 6.5.0 (2026-11-20) lists none, and crates/linux/src has 27 `zbus::blocking` uses. The zbus 6 changelog itself was not read. The three RUSTSEC-2026-0370..0372 ignores go away when upstream moves the adapter to zbus 6 (docs/fork/DECISIONS.md, ADR-013). Checked 2026-12-30: 6.9.0 through 6.11.0 list no blocking-api feature either. Checked 2027-01-01: 6.12.0 lists none."
     },
     "actions/download-artifact": {
       "deferredLatest": "8.0.2",
