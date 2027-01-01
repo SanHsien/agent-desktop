@@ -38,6 +38,7 @@
 | `.cursor/rules/no-upstream-pr.mdc` | 本地編輯器防呆：防止誤對上游倉庫開 PR 或推送 |
 | `ROADMAP.md` | 本 fork 之後要做什麼的單一真相源 |
 | `tools/check_upstream_updates.py`、`tools/upstream_baseline.json`、`.github/workflows/upstream-check.yml` | 每週列出上游水位之後的新 commit、PR、issue；檢查器為艦隊標準版（目前與 `repo-fleet-ops` 正本同版，sha1 `c484ddbc…`，正本更新後再換），差異只放 baseline |
+| `.github/workflows/docs-build.yml` | 從 `ci.yml` 移出的文件網站建置，只在 `apps/docs/**` 改動時跑（ADR-020） |
 | `tools/check_dependency_freshness.py`、`.github/dependency-deferrals.json`、`.github/workflows/dependency-freshness.yml` | 每月比對 Cargo 與 Actions 宣告的下限和現行版 |
 | `scripts/check_architecture.py` | 自測樹的 `@ABS@` 以 `tmp.replace(os.sep, "/")` 寫入（上游 PR #522 的一行修正，PR 仍 open）；沒有它，Windows 上 `scripts/check-architecture.sh` 與 pre-commit 的 Architecture boundaries 因「G11 did not fire」exit 1。上游合併 #522 後，同步時取上游版本、刪除此列 |
 | `tests/fork/test_fork_tools.py` | 上述兩支檢查器與其接線的性質測試 |

@@ -411,3 +411,16 @@
 - Dependabot [#20](https://github.com/SanHsien/agent-desktop/security/dependabot/20)、[#21](https://github.com/SanHsien/agent-desktop/security/dependabot/21) 指向 `@vercel/geistdocs` 使用的 `glob`。維持原覆寫範圍，升到 15.0.14，配套使用 `minimatch` 11.0.26。`fumadocs-mdx` 已接受 `js-yaml` 4.3.3，只更新鎖檔。保留 48 小時版本冷卻期。
 - 在 Windows 以 pnpm 11.1.3 乾淨安裝，從兩個實際使用套件載入依賴。`glob` 搜到 44 個 MDX 檔，YAML 解析通過。`fumadocs-mdx`、`pnpm run typecheck`、`pnpm exec next build` 通過，184 個靜態頁面產生完成。未同步外部搜尋索引或發布網站。
 - `pnpm audit` 從 7 筆降到 2 筆，剩餘 `esbuild` 和 `katex` 均為低風險。依 ADR-016，待上層套件接受修補版本再更新。上游移除覆寫的條件見[分歧清單](../DIVERGENCE.md)。桌面執行檔和 Linux 依賴均未變更。
+
+## ADR-020: 再減一次 Actions 用量，並升 zbus 5.19.3（2027-01-01）
+
+- **觸發**：ADR-015 之後 fork 仍再被停權，符合它的重新考慮條件。12 月每次程式推送約開 13 個工作；CodeQL 的 Rust 分析一項就 12 分鐘，ARM64 測試與 x64 測試各約 6 分鐘。
+- **決策**：
+  - `ci.yml`：一般推送不跑 `Test (Windows ARM64)`、ARM64 的 FFI guard 與兩邊測試數比對。PR、手動觸發，以及訊息以 `chore(release)` 開頭的發版提交照跑。
+  - `Docs build` 移到 `docs-build.yml`，只在 `apps/docs/**` 改動時跑；`ci.yml` 的推送略過 `apps/docs/**`，文件網站的套件更新不再帶起 Rust 測試。`supply-chain.yml` 仍會跑，因為它掃秘密。
+  - `codeql.yml`：拿掉 `push`，保留 PR、每週排程與手動。
+- **不變**：必過檢查 `Test (Windows)`、`Format`、`Rust 1.89 MSRV`、`FFI Panic Guard (x86_64-pc-windows-msvc)` 的名稱與 PR 觸發。
+- **套件**：`zbus` 5.19.3、`zvariant` 5.15.2 修 RUSTSEC-2026-0740、RUSTSEC-2026-0741、RUSTSEC-2026-0752，只影響 Linux 後端。
+- **代價**：只在 ARM64 出錯的問題，要到 PR、手動觸發或發版才看得到；CodeQL 的新發現最多晚一週。
+- **還原**：刪掉 ARM64 工作的 `if` 與 FFI 矩陣的條件、把 CodeQL 的 `push` 加回來、把 `Docs build` 搬回 `ci.yml`。
+- **重新考慮條件**：再被停權時，改成一般推送只留 `supply-chain.yml`，其餘由手動觸發。
