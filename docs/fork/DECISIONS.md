@@ -420,7 +420,7 @@
   - `Docs build` 移到 `docs-build.yml`，只在 `apps/docs/**` 改動時跑；`ci.yml` 的推送略過 `apps/docs/**`，文件網站的套件更新不再帶起 Rust 測試。`supply-chain.yml` 仍會跑，因為它掃秘密。
   - `codeql.yml`：拿掉 `push`，保留 PR、每週排程與手動。
 - **不變**：必過檢查 `Test (Windows)`、`Format`、`Rust 1.89 MSRV`、`FFI Panic Guard (x86_64-pc-windows-msvc)` 的名稱與 PR 觸發。
-- **套件**：`zbus` 5.19.3、`zvariant` 5.15.2 修 RUSTSEC-2026-0740、RUSTSEC-2026-0741、RUSTSEC-2026-0752，只影響 Linux 後端。
+- **套件**：`zbus` 5.19.3、`zvariant` 5.15.2 修 RUSTSEC-2026-0740、RUSTSEC-2026-0741、RUSTSEC-2026-0752，只影響 Linux 後端。維護者 12-30 曾指定那一輪保留原狀；升級推上後才發現，01-01 維護者同意保留升級。
 - **代價**：只在 ARM64 出錯的問題，要到 PR、手動觸發或發版才看得到；CodeQL 的新發現最多晚一週。
 - **還原**：刪掉 ARM64 工作的 `if` 與 FFI 矩陣的條件、把 CodeQL 的 `push` 加回來、把 `Docs build` 搬回 `ci.yml`。
 - **重新考慮條件**：再被停權時，改成一般推送只留 `supply-chain.yml`，其餘由手動觸發。

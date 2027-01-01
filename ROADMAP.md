@@ -26,7 +26,7 @@
 
 2026-12-30 開始功能表在背景負載下 10 次皆通過，兩組時限測試及三輪完整程式庫測試也已通過，詳見 [Windows 測試紀錄](docs/fork/WINDOWS-LIB-TESTS.md)。維護者機器的 U6 仍需獨立測試畫面與新的操作時段。
 
-2026-12-30 維護者決定本輪略過 Linux 專用依賴。共用稽核仍失敗，詳見 [Windows 覆核紀錄](docs/fork/WINDOWS-LIB-TESTS.md#共用稽核與-windows-驗收範圍)。
+2026-12-30 維護者決定那一輪略過 Linux 專用依賴；2027-01-01 維護者同意保留 `zbus` 5.19.3 與 `zvariant` 5.15.2 的升級，共用稽核已通過，詳見 [ADR-020](docs/fork/DECISIONS.md)。
 
 | 項目 | 為什麼 | 驗收方式 | 建議執行者 | 證據 |
 | --- | --- | --- | --- | --- |
@@ -35,7 +35,7 @@
 ## 中期：等條件成立再做
 | 項目 | 觸發條件 | 驗收方式 | 建議執行者 | 證據 |
 | --- | --- | --- | --- | --- |
-| 跟上游升級 `zbus` 到 6 並移除 `deny.toml` 的三筆 RUSTSEC 例外 | 上游 `crates/linux` 改用 zbus 6（`git log upstream/main -- crates/linux/Cargo.toml`） | `crates/linux/Cargo.toml` 的 zbus 不再是 5.x（目前 `=5.19.1`）；`deny.toml` 的 `RUSTSEC-2026-0370` 至 `0372` 刪除；`.github/dependency-deferrals.json` 的 `zbus` 條目刪除；`cargo deny check` 通過 | Claude Sonnet | `deny.toml:5-7`（理由原文：zbus 5.19 是有 blocking API 的最新版）；`.github/dependency-deferrals.json`（deferral 在 crates.io 超過 6.5.0 時自動失效，失效後照 ADR-013 重查上游釘版再續）；2026-11-21 對照 crates.io 中繼資料：5.19.0 是最新的 5.x 且有 `blocking-api` feature，6.5.0 沒有，`crates/linux/src` 有 27 處 `zbus::blocking`；上游 `main` `e8934a5e` 仍釘 `=5.19.0`；zbus 6 的 changelog 本身沒讀 |
+| 跟上游升級 `zbus` 到 6 並移除 `deny.toml` 的三筆 RUSTSEC 例外 | 上游 `crates/linux` 改用 zbus 6（`git log upstream/main -- crates/linux/Cargo.toml`） | `crates/linux/Cargo.toml` 的 zbus 不再是 5.x（目前 `=5.19.3`）；`deny.toml` 的 `RUSTSEC-2026-0370` 至 `0372` 刪除；`.github/dependency-deferrals.json` 的 `zbus` 條目刪除；`cargo deny check` 通過 | Claude Sonnet | `deny.toml:5-7`（理由原文：zbus 5.19 是有 blocking API 的最新版）；`.github/dependency-deferrals.json`（deferral 在 crates.io 超過 6.5.0 時自動失效，失效後照 ADR-013 重查上游釘版再續）；2026-11-21 對照 crates.io 中繼資料：5.19.0 是最新的 5.x 且有 `blocking-api` feature，6.5.0 沒有，`crates/linux/src` 有 27 處 `zbus::blocking`；上游 `main` `e8934a5e` 仍釘 `=5.19.0`；zbus 6 的 changelog 本身沒讀 |
 | 上游升級或 deferral 失效時處理依賴新鮮度剩下的 5 筆擱置：Cargo `futures-util =0.3.33`（最新 0.3.34），以及 Actions `download-artifact` v8.0.1（最新 8.0.2）、`setup-node` v7.0.0（7.1.0）、`setup-python`（ci.yml 的 v7.0.0，7.1.0）、`upload-artifact` v7.0.1（7.0.2） | 上游 `main` 升了這些釘版，或 `Dependency freshness` 因出現更新版而轉紅（deferral 失效）。這些檔案歸上游（`crates/linux`、上游 workflow），在本 fork 改或合併動到它們的 Dependabot PR，日後同步都會衝突 | 上游已升：經 commit 軸同步後刪掉對應 deferral。上游沒升而 deferral 失效：重查 `git grep <名稱> upstream/main` 的釘版，仍相同就把 `deferredLatest` 與查核日期更新（ADR-013 的做法）；`python tools/check_dependency_freshness.py --strict` exit 0，且每筆 deferral 都寫了當次查到的上游 commit | Claude Sonnet | 2026-11-21：`--strict` exit 0，6 筆 `DEFERRED`（這 5 筆加 `zbus`）、0 筆 `REVIEW UPDATE`；上游 `main` `e8934a5e` 的釘版與本 fork 相同；`rustix` 已是 `=1.1.6`（等於最新）、`codeql-action` 已重釘 v4.39.4，兩者不再擱置（`docs/fork/DECISIONS.md` ADR-013）；跑檢查要帶 `GITHUB_TOKEN`，匿名被限速時 Actions 列會變 `CHECK FAILED` |
 | 把上游 PR 軸的 Windows 修正回貢上游 | 維護者在**當次對話**明確同意回貢 | PR 開在 `vercel-labs/agent-desktop` 前先讀 `FORK.md` 第 1 節；回貢標記 `# upstream-ok:` | 維護者 | `FORK.md` 第 1 節「回貢判準」 |
 

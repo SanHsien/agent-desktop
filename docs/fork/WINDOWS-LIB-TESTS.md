@@ -217,3 +217,5 @@ ROADMAP 該列點名的每一筆（剪貼簿兩筆、截圖四筆、殼層 UIA �
 ### 共用稽核與 Windows 驗收範圍
 
 2026-12-30，`2634c5c60` 的 [Audit](https://github.com/SanHsien/agent-desktop/actions/runs/52635479218/job/162884059476) 失敗，要求 Linux 後端的 `zbus` 升至 5.19.2、`zvariant` 升至 5.15.2。維護者指定本輪只處理 Windows，這兩項保留原狀。未更動依賴、鎖檔、稽核工作流程或例外清單。文件提交不會重新執行這項稽核，判讀時請分開看 Windows 測試與共用稽核。
+
+2027-01-01 更新：這兩項已升級，維護者同意保留，稽核通過（[ADR-020](DECISIONS.md)）。
